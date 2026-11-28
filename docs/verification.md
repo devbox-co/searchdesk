@@ -1,5 +1,13 @@
 # Local acceptance history
 
+## 28 November 2026 · Sign in and Create account frontend review
+
+At 1440 and 390 px in a fictional localhost workspace, a valid sign-in opened Overview and the workspace menu signed out. A failed sign-in retained the email and cleared the password. Keyboard activation showed and hid the password. On Create account, the confirmation control revealed its own field and a mismatching password produced the registration error. Both pages fit at 320 px without horizontal scrolling.
+
+The Forgot password link opened the existing reset form at both widths. Submitting an unknown fictional email returned the usual generic confirmation. The public sign-in disclosure still listed all 17 integrations.
+
+Rails autoloading and all 440 tests passed with 6,883 assertions in the isolated test database, including successful registration and single-use password resets. Both revised forms opened at 1440 and 390 px on the installed localhost:3038 build, and /up returned HTTP 200.
+
 ## 28 November 2026 · Shared workflow integration
 
 The combined build kept the 15-tool catalogue, dedicated pages and the existing approvals, Workflow readiness page and standalone evidence imports. Browser checks followed All SEO tools to Workflow readiness and reached both the citation CSV form and the Business Profile JSON form through the revised navigation. Rails autoloading and all 440 tests passed with 6,863 assertions.
