@@ -58,22 +58,37 @@ module GoogleBusiness
       end
     end
 
-    def create_post(token:, parent:, text:)
+    def review(token:, parent:, review_id:)
+      url = review_url(parent, review_id)
+      result = json_request("#{url}?fields=reviewId,starRating,updateTime,comment,reviewReply(updateTime)", token: token)
+      rating = RATINGS[result["starRating"]]
+      raise Error, "Google did not return the selected review." unless result["reviewId"] == review_id && rating
+
+      { "reference" => review_id, "rating" => rating, "updated_at" => result["updateTime"],
+        "comment" => result["comment"].to_s, "answered" => result["reviewReply"].present? }
+    end
+
+    def create_post(token:, parent:, text:, photo_urls: nil, call_to_action: nil)
       parent = valid_parent(parent)
-      result = json_request("#{PROFILE}/#{parent}/localPosts", token: token,
-        json: { languageCode: "en", summary: text, topicType: "STANDARD" })
+      payload = { languageCode: "en", summary: text, topicType: "STANDARD" }
+      if photo_urls.present?
+        payload[:media] = photo_urls.map { |url| { mediaFormat: "PHOTO", sourceUrl: url } }
+      end
+      if call_to_action
+        payload[:callToAction] = { actionType: call_to_action.fetch("type"), url: call_to_action.fetch("url") }
+      end
+      result = json_request("#{PROFILE}/#{parent}/localPosts", token: token, json: payload)
       name = result["name"].to_s
       raise Error, "Google did not return a publication receipt." unless name.match?(%r{\A#{Regexp.escape(parent)}/localPosts/[A-Za-z0-9_-]+\z})
 
       name
     end
 
-    def reply(token:, parent:, review_id:, rating:, text:)
-      raise Error, "Invalid Google review reference." unless REVIEW_ID.match?(review_id.to_s)
-
-      url = "#{PROFILE}/#{valid_parent(parent)}/reviews/#{review_id}"
-      review = json_request("#{url}?fields=reviewId,starRating,reviewReply(updateTime)", token: token)
-      unless review["reviewId"] == review_id && RATINGS[review["starRating"]] == rating && review["reviewReply"].blank?
+    def reply(token:, parent:, review_id:, rating:, text:, expected_updated_at: nil)
+      url = review_url(parent, review_id)
+      review = json_request("#{url}?fields=reviewId,starRating,updateTime,reviewReply(updateTime)", token: token)
+      unless review["reviewId"] == review_id && RATINGS[review["starRating"]] == rating && review["reviewReply"].blank? &&
+          (expected_updated_at.nil? || review["updateTime"] == expected_updated_at)
         raise ReviewChanged, "The review changed or already has a reply."
       end
       result = json_request("#{url}/reply", token: token, json: { comment: text }, http_method: Net::HTTP::Put)
@@ -83,6 +98,12 @@ module GoogleBusiness
     end
 
     private
+
+    def review_url(parent, review_id)
+      raise Error, "Invalid Google review reference." unless REVIEW_ID.match?(review_id.to_s)
+
+      "#{PROFILE}/#{valid_parent(parent)}/reviews/#{review_id}"
+    end
 
     def valid_parent(value)
       return value if value.match?(%r{\Aaccounts/[0-9]{1,30}/locations/[0-9]{1,30}\z})

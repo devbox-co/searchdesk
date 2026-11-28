@@ -1,25 +1,42 @@
 <% content_for :title, @run.template.name %>
+<% if @run.business_profile_post? && workspace_owner? %>
+  <% content_for :head do %>
+    <meta name="turbo-visit-control" content="reload">
+  <% end %>
+<% end %>
 <div class="schedule-view seo-workflows">
   <header class="rank-heading schedule-page-heading">
     <div>
       <h1><%= @run.template.name %></h1>
-      <p class="rank-intro">Reporting period through <%= schedule_timestamp(@run.period_on) %> <% unless @run.template_key == "R3" %><%= seo_report_status(@run) %><% end %></p>
+      <p class="rank-intro"><%= @run.live_review_reply? ? "Draft opened" : "Reporting period through" %> <%= schedule_timestamp(@run.period_on) %> <% unless @run.template_key == "R3" %><%= seo_report_status(@run) %><% end %></p>
     </div>
     <div class="schedule-actions">
       <%= link_to "All SEO tasks", seo_workflows_path, class: "button" %>
       <%= link_to "Workflow setup", setup_seo_workflows_path(anchor: @run.template_key), class: "button" %>
+      <% if @run.template_key == "E3" %>
+        <%= link_to "Open citation fix checklist", citation_checklist_seo_workflows_path, class: "button" %>
+      <% end %>
       <% if SeoWorkflows::Catalogue::PREVIEW_KEYS.include?(@run.template_key) %>
         <%= link_to "Preview current period", evidence_preview_seo_workflows_path(template: @run.template_key), class: "button" %>
       <% end %>
     </div>
   </header>
 
-  <% if @run.template_key == "R3" %>
+  <% if @run.business_profile_post? && workspace_owner? && @run.result.any? %>
+    <%= render "business_profile_posts", run: @run, connection: @publication_connection, publications: @publications %>
+  <% elsif @run.live_review_reply? %>
+    <%= render "review_reply", run: @run, context: @reply_context, context_error: @reply_context_error,
+      connection: @publication_connection, publication: @publications[0] %>
+  <% elsif @run.template_key == "R3" %>
     <%= render "rollup", run: @run %>
   <% else %>
   <% evidence_rows = @run.result %>
   <% if (entry = evidence_rows.find { |row| row["weekly_performance"] }) %>
     <%= render "seo_workflows/weekly_performance", weekly: entry.fetch("weekly_performance") %>
+    <% evidence_rows = evidence_rows - [entry] %>
+  <% end %>
+  <% if (entry = evidence_rows.find { |row| row["monthly_performance"] }) %>
+    <%= render "seo_workflows/monthly_performance", report: entry.fetch("monthly_performance") %>
     <% evidence_rows = evidence_rows - [entry] %>
   <% end %>
   <% if (entry = evidence_rows.find { |row| row["quarterly_review"] }) %>
@@ -45,6 +62,9 @@
             <% if row["baseline_path"] %>
               <%= link_to "View comparison sample", row.fetch("baseline_path"), class: "schedule-source-link" %>
             <% end %>
+            <% if row["approval_path"] %>
+              <%= link_to "View approval record", row.fetch("approval_path"), class: "schedule-source-link" %>
+            <% end %>
             <% if @run.landing_page_draft? && row["brief_id"] %>
               <%= link_to "View landing page brief", source_snapshot_path(row.fetch("brief_id")) %>
               <% if row["draft"] %><pre class="schedule-draft"><%= row.fetch("draft") %></pre><% end %>
@@ -57,7 +77,7 @@
 
   <% end %>
 
-  <% if @publications && @run.status == "approved" %>
+  <% if @publications && !@run.business_profile_post? && !@run.live_review_reply? && @run.status == "approved" %>
     <section class="schedule-section">
       <h2>Google Business Profile publication</h2>
       <% if @publication_connection&.connected? %>
@@ -89,17 +109,25 @@
       <% if @run.effective_status == "awaiting_approval" %>
         <p><strong>Review by <%= schedule_timestamp(@run.review_deadline) %></strong></p>
       <% end %>
-      <p>Review the evidence before sharing this report or applying any changes. Use the approved draft for manual publication or email delivery where offered.</p>
+      <% if @run.business_profile_post? %>
+        <p>Review the exact post above. Approval saves this version for a separate publication confirmation.</p>
+      <% elsif @run.live_review_reply? %>
+        <p>Review the saved reply above. Approval records this wording for a separate publication confirmation.</p>
+      <% else %>
+        <p>Review the evidence before sharing this report or applying any changes. Use the approved draft for manual publication or email delivery where offered.</p>
+      <% end %>
       <% if @run.reviewed_at %><p>Decision recorded <%= schedule_timestamp(@run.reviewed_at) %>.</p><% end %>
       <% if @run.delivered_at %><p>Delivery recorded <%= schedule_timestamp(@run.delivered_at) %>.</p><% end %>
       <% if workspace_owner? && @run.effective_status == "awaiting_approval" %>
-        <% if @run.landing_page_draft? %>
+        <% if @run.refreshable_evidence_draft? %>
           <%= button_to "Refresh pending draft", refresh_draft_seo_workflow_path(@run), method: :patch, class: "button" %>
         <% end %>
-        <%= button_to "Approve draft", review_seo_workflow_path(@run), method: :patch,
-          params: { decision: "approve", revision: @run.draft_revision }.compact, class: "button solid" %>
+        <% if !@run.live_review_reply? || (@reply_context && @run.result.first["text"].present?) %>
+          <%= button_to "Approve draft", review_seo_workflow_path(@run), method: :patch,
+            params: { decision: "approve", revision: @run.draft_revision }.compact, form: { data: { turbo: ("false" if @run.business_profile_post?) } }, class: "button solid" %>
+        <% end %>
         <%= button_to "Reject draft", review_seo_workflow_path(@run), method: :patch,
-          params: { decision: "reject", revision: @run.draft_revision }.compact, class: "button" %>
+          params: { decision: "reject", revision: @run.draft_revision }.compact, form: { data: { turbo: ("false" if @run.business_profile_post?) } }, class: "button" %>
       <% elsif workspace_owner? && @run.template.tier == :notify && @run.status == "approved" %>
         <% if (delivery = @run.report_delivery) %>
           <% if delivery.status == "preview" %>

@@ -24,11 +24,12 @@ module SiteAudits
       @https_only = https_only
     end
 
-    def resolve(reference, base:, robots: false)
+    def resolve(reference, base:, robots: false, asset: false)
       raw = reference.to_s.strip
       return if raw.blank? || raw.start_with?("#") || raw.bytesize > 2048 || raw.match?(/[\\\x00-\x1f]/)
       uri = URI.join(base.to_s, raw)
-      return unless uri.is_a?(URI::HTTP) && uri.port == uri.default_port && !uri.userinfo && !uri.query
+      return unless uri.is_a?(URI::HTTP) && uri.port == uri.default_port && !uri.userinfo
+      return if uri.query && !(asset && uri.query.match?(/\A(?:ver|v|version)=[a-zA-Z0-9._-]{1,48}\z/))
       return if @https_only && uri.scheme != "https"
       return unless Site::HOST_FORMAT.match?(uri.host.to_s.downcase) && Tracking::ResultUrl.host_matches?(@host, uri.host)
       uri.host = uri.host.downcase
@@ -38,7 +39,8 @@ module SiteAudits
       return if uri.path.match?(%r{%(?:2f|5c)|//}i)
       path = URI::DEFAULT_PARSER.unescape(uri.path)
       return if path.split("/").intersect?([".", ".."])
-      return if path.match?(/[\\%?#;\x00-\x1f]/) || path.match?(PRIVATE_PATH) || (!robots && path.match?(NON_PAGE))
+      return if path.match?(/[\\%?#;\x00-\x1f]/) || path.match?(PRIVATE_PATH) || (!robots && !asset && path.match?(NON_PAGE))
+      return if asset && !path.match?(/\.(?:c?js|mjs|css|json)\z/i)
       uri
     rescue URI::Error, ArgumentError
       nil

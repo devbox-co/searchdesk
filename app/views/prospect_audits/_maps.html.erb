@@ -1,0 +1,60 @@
+<section class="schedule-section" id="maps-visibility" aria-labelledby="prospect-maps-heading">
+  <h2 id="prospect-maps-heading">Prospect Google Maps visibility</h2>
+  <% receipt = maps.receipt %>
+  <% if (snapshot = maps.grid) %>
+    <% summary = LocalFalcon::MapsSummary.new(snapshot); pins = LocalFalcon::ScanGrid.new(snapshot).mapped_points %>
+    <p>Local Falcon · <%= snapshot.keyword %> · <%= compact_date(snapshot.observed_on) %> · <%= summary.grid_size %> × <%= summary.grid_size %> grid
+      <% if (distance = summary.radius) %> · <%= distance.first %> <%= distance.last %> radius<% end %></p>
+    <% if snapshot.provider == "Local Falcon" %><p>Reused a saved grid for this site’s verified listing. No new credits used.</p><% end %>
+    <% if receipt&.metrics&.fetch("reused", false) %><p>A matching grid became available before submission. No new credits used.</p><% end %>
+    <dl class="facts">
+      <dt>Google Place ID</dt><dd><%= snapshot.map_grid.fetch("place_id") %></dd>
+      <dt>Top-three coverage</dt><dd><%= pins.count { |pin| pin["rank"].is_a?(Integer) && pin["rank"] <= 3 } %> of <%= pins.size %> pins</dd>
+      <dt>Average rank</dt><dd><%= summary.average_rank || "Unavailable" %></dd>
+    </dl>
+    <% if pins.any? { |pin| pin["rank"].nil? } %><p>Some pins returned no rank reading.</p><% end %>
+    <div class="lf-geography prospect-pin-grid">
+      <%= render "shared/maps_pin_grid", pins: pins, grid_size: summary.grid_size %>
+      <%= render "shared/maps_coordinates", pins: pins %>
+    </div>
+    <%= link_to "Open Local Falcon source report", summary.report_url, target: "_blank", rel: "noopener noreferrer" %>
+    <% if snapshot.provider == "Local Falcon" %><%= link_to "View saved Searchdesk grid", source_snapshot_path(snapshot) %><% end %>
+  <% elsif receipt %>
+    <p><%= LocalFalcon::ScanCollection.status_text(receipt) %> · <%= receipt.metrics.fetch("credits") %> approved credits</p>
+    <% if receipt.metrics["report_key"] %><p>Local Falcon report key · <%= receipt.metrics.fetch("report_key") %></p><% end %>
+    <% if receipt.metrics["status"].in?(%w[queued submitting pending polling]) %>
+      <%= link_to "Check Maps progress", prospect_audit_path(audit, anchor: "maps-visibility"), class: "button" %>
+    <% elsif receipt.metrics["status"] == "unconfirmed" %>
+      <p>Check the connected Local Falcon account for the report. Searchdesk keeps the reservation to prevent a duplicate charge.</p>
+    <% end %>
+  <% elsif preview %>
+    <h3>Review Maps scan</h3>
+    <p><strong><%= preview.credits %> Local Falcon credits</strong> for one <%= preview.size %> × <%= preview.size %> Google Maps grid with a <%= preview.radius %>-mile radius. AI analysis is off.</p>
+    <dl class="facts">
+      <dt>Listing</dt><dd><%= preview.name %> · <%= audit.target_host %></dd>
+      <dt>Google Place ID</dt><dd><%= preview.place %></dd>
+      <dt>Search term</dt><dd><%= audit.keyword %></dd>
+      <dt>Grid centre</dt><dd><%= preview.center.join(", ") %></dd>
+    </dl>
+    <%= form_with url: request_maps_prospect_audit_path(audit), data: { turbo: false } do |form| %>
+      <%= hidden_field_tag :approval_token, preview.token %>
+      <p><%= check_box_tag :approved, "1", false, required: true, id: "approve-prospect-maps" %>
+        <%= label_tag "approve-prospect-maps", "I approve using #{preview.credits} Local Falcon credits for this scan." %></p>
+      <%= form.submit "Approve Maps scan", class: "button primary" %>
+    <% end %>
+    <%= link_to "Change scan settings", prospect_audit_path(audit, anchor: "maps-visibility") %>
+  <% elsif maps.ready? %>
+    <p>Use the Google Place ID for a location saved in the connected Local Falcon account. Searchdesk checks the listing’s website and looks for a matching grid before showing any approval.</p>
+    <%= form_with url: preview_maps_prospect_audit_path(audit, anchor: "maps-visibility"), data: { turbo: false } do |form| %>
+      <div class="field"><%= form.label :place_id, "Prospect Google Place ID" %>
+        <%= form.text_field :place_id, required: true, maxlength: 180, autocomplete: "off" %></div>
+      <div class="field"><%= form.label :size, "Grid size" %>
+        <%= form.select :size, LocalFalcon::ScanCollection::SIZES.map { |size| ["#{size} × #{size} · #{size**2} credits", size] }, selected: 5 %></div>
+      <div class="field"><%= form.label :radius, "Radius in miles" %>
+        <%= form.number_field :radius, value: 3, min: 0.1, max: 100, step: 0.01, required: true %></div>
+      <%= form.submit "Check for a grid and preview cost", class: "button" %>
+    <% end %>
+  <% else %>
+    <p><%= link_to "Verify the Local Falcon connection", local_falcon_connection_path %> to check a saved prospect listing and preview scan credits.</p>
+  <% end %>
+</section>

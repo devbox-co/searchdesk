@@ -7,6 +7,7 @@
   <%= stylesheet_link_tag "/workspace.css", "/rankings.css", "/integration-guide.css", "/assistant.css?v=20261125-3", "/overview.css?v=20261125", "/maps-visibility.css", "/site-audit.css", "/schedules.css", "/seo-work.css", "/action-guide.css?v=3", "/competing-pages.css?v=3", "data-turbo-track": "reload" %>
   <%= javascript_importmap_tags %>
   <meta name="turbo-cache-control" content="no-cache">
+  <%= yield :head %>
 </head>
 <% in_workspace = current_user && current_site %>
 <body class="<%= in_workspace ? "workspace-layout" : "public-layout" %>">

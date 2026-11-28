@@ -1,0 +1,42 @@
+<% content_for :title, "Competitor review monitoring" %>
+<div class="schedule-view">
+  <header class="rank-heading schedule-page-heading">
+    <div>
+      <%= link_to "P2 workflow setup", setup_seo_workflows_path(anchor: "P2"), class: "back" %>
+      <h1>Competitor review monitoring</h1>
+      <%= link_to "Competitor Search ads evidence", competitor_ads_seo_workflows_path, class: "button" %>
+    </div>
+  </header>
+  <section class="schedule-section">
+    <h2>Saved review samples</h2>
+    <% if @review_samples.any? %>
+      <ul>
+        <% @review_samples.each do |sample| %>
+          <li>
+            <%= link_to sample.title, source_snapshot_path(sample) %> · <%= sample.metrics.fetch("market") %> · Week ending <%= sample.metrics.fetch("period_on") %>
+            <p><%= SeoWorkflows::CompetitorReviews.comparison(sample) || SeoWorkflows::CompetitorReviews.status(sample) %></p>
+          </li>
+        <% end %>
+      </ul>
+    <% else %>
+      <p>There are no saved competitor review samples yet.</p>
+    <% end %>
+  </section>
+  <section class="schedule-section">
+    <h2>Choose from saved Google local pack captures</h2>
+    <% if @captures.any? %>
+      <ul>
+        <% @captures.each do |capture| %>
+          <% series = capture.tracking_series %>
+          <li>
+            <%= link_to "#{series.keyword.phrase} · #{series.settings['location']} · #{series.device} · #{compact_date(capture.day)}",
+              competitor_capture_seo_workflows_path(capture_id: capture.id) %>
+            <p><%= capture.evidence.fetch(Tracking::GoogleLocalPack::KEY).fetch("listings").pluck("name").join(" · ").presence || "No identifiable listings" %></p>
+          </li>
+        <% end %>
+      </ul>
+    <% else %>
+      <p>Recover existing ranking evidence from <%= link_to "P2 workflow setup", setup_seo_workflows_path(anchor: "P2") %> to find competitor listings.</p>
+    <% end %>
+  </section>
+</div>

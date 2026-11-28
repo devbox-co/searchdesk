@@ -15,7 +15,8 @@ COPY lib/seo_brain/upstream-revision /tmp/brain-revision
 RUN git init -q /tmp/upstream \
     && git -C /tmp/upstream fetch -q --depth=1 https://github.com/AI-Marketing-Hub/local-seo-brain.git "$(cat /tmp/brain-revision)" \
     && mkdir -p /opt/local-seo-brain \
-    && git -C /tmp/upstream archive FETCH_HEAD scripts assets/template-brain LICENSE THIRD_PARTY_NOTICES.md \
+    && git -C /tmp/upstream archive FETCH_HEAD scripts assets/template-brain assets/svg references data docs agents tests \
+       LICENSE marketplace.json $(git -C /tmp/upstream ls-tree --name-only FETCH_HEAD | sed -n '/\.md$/p') \
        | tar -x -C /opt/local-seo-brain
 
 FROM base

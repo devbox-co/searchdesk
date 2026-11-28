@@ -11,8 +11,8 @@ module LocalFalcon
       key if key&.match?(REPORT_KEY)
     end
 
-    def initialize(client, site, place_id)
-      @client, @site, @place = client, site, place_id
+    def initialize(client, site, place_id, target_host: site.host)
+      @client, @site, @place, @target_host = client, site, place_id, target_host
       @today = Time.current.in_time_zone(site.time_zone).to_date
     end
 
@@ -53,7 +53,7 @@ module LocalFalcon
       locations = @client.read("listAllLocalFalconLocations", {query: @place}).fetch("locations")
       location = locations.find { |l| l["place_id"] == @place && l["platform"] == "google" } if locations.is_a?(Array)
       website = Tracking::ResultUrl.parse(location&.dig("url"))
-      unless website && Tracking::ResultUrl.host_matches?(@site.host, website.host)
+      unless website && Tracking::ResultUrl.host_matches?(@target_host, website.host)
         raise Client::Error, "This Local Falcon listing’s verified website does not match this site. Check the Place ID and connected account."
       end
       location
@@ -61,7 +61,23 @@ module LocalFalcon
       raise Client::Error, "Local Falcon returned an invalid saved location."
     end
 
-    def completed_grid(key, expected: {}, center: nil)
+    def existing_grid(expected:, center:)
+      args = { placeId: @place, platform: "google", fieldmask: SCAN_MASK, keyword: expected.fetch(:keyword),
+        gridSize: expected.fetch(:grid_size).to_s, startDate: (@today - 31).strftime("%m/%d/%Y"), endDate: @today.strftime("%m/%d/%Y") }
+      matches = pages("listLocalFalconScanReports", args).filter_map { |row| scan(row) }.select do |row|
+        row.fetch(:keyword).casecmp?(expected.fetch(:keyword)) &&
+          row.fetch(:metrics).slice(:grid_size, :radius, :distance_unit) == expected.except(:keyword)
+      end
+      matches.sort_by { |row| row.fetch(:observed_on) }.reverse_each do |row|
+        grid = completed_grid(row.fetch(:external_id), expected: expected.merge(keyword: row.fetch(:keyword)), center: center, skip_other_center: true)
+        return grid if grid
+      end
+      nil
+    rescue KeyError, ArgumentError, TypeError, NoMethodError
+      raise Client::Error, "Local Falcon returned invalid report rows."
+    end
+
+    def completed_grid(key, expected: {}, center: nil, skip_other_center: false)
       raise Client::Error, "Enter a valid Local Falcon report key." unless REPORT_KEY.match?(key.to_s)
       fields = (SCAN_MASK.split(",") | ScanGrid::FIELD_MASK.split(",") | %w[lat lng]).join(",")
       data = @client.read("getLocalFalconReport", { reportKey: key, fieldmask: fields })
@@ -70,7 +86,9 @@ module LocalFalcon
       row = scan(data) if data["report_key"] == key
       observed = row && row.fetch(:metrics).merge(keyword: row[:keyword]).slice(*expected.keys)
       actual_center = %w[lat lng].map { |key| Float(data[key], exception: false) } if center
-      unless row && observed == expected && (!center || actual_center.zip(center).all? { |value, target| value && (value - target).abs < 0.0001 })
+      matched_center = !center || actual_center.zip(center).all? { |value, target| value && (value - target).abs < 0.0001 }
+      return if skip_other_center && row && observed == expected && !matched_center
+      unless row && observed == expected && matched_center
         raise Client::Error, "The completed grid does not match this site or the requested settings."
       end
       grid = ScanGrid.from_report(data, row, @place)
@@ -148,7 +166,7 @@ module LocalFalcon
         metrics[field] = field == "found_in" ? Integer(row[field]) : n
       end
       {provider: "Local Falcon", external_id: key, title: "#{term} · Maps scan", observed_on: date, keyword: term,
-        scope: "Existing Google Maps scan for #{@site.host}. Local Falcon grid summary for one place. Dates follow the provider’s report.",
+        scope: "Existing Google Maps scan for #{@target_host}. Local Falcon grid summary for one place. Dates follow the provider’s report.",
         metrics: metrics, source_url: "https://app.localfalcon.com/reports/view/#{key}"}
     end
 

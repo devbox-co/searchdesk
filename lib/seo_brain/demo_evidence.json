@@ -1,0 +1,84 @@
+{
+  "schema": "searchdesk-seo-evidence-v1",
+  "site_host": "harbour-bikes.example",
+  "site_scope": "5ffc16cec737189f5b436ca7e397b6455526d1f093060093904e807c2bfe9dbd",
+  "generated_at": "2026-10-15T12:00:00+00:00",
+  "maps_grids": [],
+  "reports": [
+    {
+      "template": "R1",
+      "status": "complete",
+      "period_on": "2026-10-11",
+      "report_path": "/seo_workflows/1",
+      "weekly_performance": {
+        "start": "2026-10-05",
+        "end": "2026-10-11",
+        "previous_start": "2026-09-28",
+        "previous_end": "2026-10-04",
+        "coverage": "partial",
+        "status": "Fictional Harbour Bikes workshop data. Two keyword and device pairs can be compared.",
+        "organic": {
+          "pairs": 2,
+          "tracked_series": 3,
+          "counts": {"improved": 1, "declined": 1, "steady": 0, "outside": 0},
+          "changes": [
+            {
+              "term": "bike repair harbour district",
+              "device": "mobile",
+              "direction": "declined",
+              "previous": {"date": "2026-10-04", "position": 4, "status": "observed"},
+              "current": {"date": "2026-10-11", "position": 7, "status": "observed"},
+              "source_path": "/source_snapshots/1"
+            },
+            {
+              "term": "bike servicing harbour district",
+              "device": "desktop",
+              "direction": "improved",
+              "previous": {"date": "2026-10-04", "position": 9, "status": "observed"},
+              "current": {"date": "2026-10-11", "position": 6, "status": "observed"},
+              "source_path": "/source_snapshots/1"
+            }
+          ]
+        },
+        "maps": {
+          "keyword": "bike repair harbour district",
+          "previous": {"date": "2026-10-04", "share": 55.6, "average_rank": 4.1, "source_path": "/source_snapshots/2"},
+          "current": {"date": "2026-10-11", "share": 44.4, "average_rank": 5.2, "source_path": "/source_snapshots/2"}
+        },
+        "reviews": {
+          "previous": {"date": "2026-10-04", "new_reviews": 2, "average_rating": 4.5, "unanswered_low_rating": 0, "new_one_star": 0, "source_path": "/source_snapshots/3"},
+          "current": {"date": "2026-10-11", "new_reviews": 5, "average_rating": 4.2, "unanswered_low_rating": 1, "new_one_star": 0, "source_path": "/source_snapshots/3"}
+        },
+        "finding": "One fictional low-rated review was unanswered at collection.",
+        "next_action": {"text": "Check the unanswered low-rated review and draft a reply for owner approval.", "source_path": "/source_snapshots/3"}
+      }
+    },
+    {
+      "template": "R2",
+      "status": "approved",
+      "period_on": "2026-09-30",
+      "report_path": "/seo_workflows/2",
+      "evidence": [
+        {"source": "Fictional monthly rankings receipt", "text": "One matching keyword and device reading is available.", "source_path": "/source_snapshots/4"}
+      ],
+      "monthly_performance": {
+        "start": "2026-09-01",
+        "end": "2026-09-30",
+        "previous_start": "2026-08-01",
+        "previous_end": "2026-08-31",
+        "coverage": "partial",
+        "summary": ["The fictional desktop servicing keyword improved from position 12 to 9."],
+        "gaps": ["Comparable Maps grids and complete review weeks were unavailable for the full monthly periods."],
+        "priorities": [
+          {"action": "Track the same servicing keyword next month.", "measure": "Compare on desktop in the same fictional market.", "source_path": "/source_snapshots/4"}
+        ]
+      }
+    }
+  ],
+  "source_notes": [
+    {"id": 1, "date": "2026-10-11", "label": "Fictional weekly rankings", "source_path": "/source_snapshots/1", "captured": ["Mobile repair keyword moved from 4 to 7.", "Desktop servicing keyword moved from 9 to 6."], "gaps": ["One tracked keyword and device pair lacked a prior reading."]},
+    {"id": 2, "date": "2026-10-11", "label": "Fictional Maps comparison", "source_path": "/source_snapshots/2", "captured": ["Two samples used the same nine fictional grid pins.", "Top-three placement fell from five pins to four."], "gaps": ["The example covers one keyword and one grid."]},
+    {"id": 3, "date": "2026-10-11", "label": "Fictional review summary", "source_path": "/source_snapshots/3", "captured": ["Two reviews in the prior week and five in the current week.", "Current average 4.2 out of 5. One low-rated review had no reply."], "gaps": []},
+    {"id": 4, "date": "2026-09-30", "label": "Fictional monthly rankings", "source_path": "/source_snapshots/4", "captured": ["Desktop servicing keyword improved from position 12 to 9."], "gaps": ["This receipt covers one keyword and device."]}
+  ]
+}

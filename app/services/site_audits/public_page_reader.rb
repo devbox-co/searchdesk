@@ -25,7 +25,7 @@ module SiteAudits
       end
     end
 
-    def readable_html(page, label)
+    def readable_html(page, label, require_content: true)
       response = page.response
       raise Stop, "The #{label} page returned HTTP #{response.status}." unless response.status == 200
       raise Stop, "The #{label} page did not return HTML." unless Crawler::HTML.include?(response.content_type)
@@ -49,11 +49,13 @@ module SiteAudits
       document.css("[style]").each do |node|
         node.remove if node["style"].match?(/(?:\A|;)\s*(?:display\s*:\s*none|visibility\s*:\s*hidden)\s*(?:!important\s*)?(?:;|\z)/i)
       end
-      body_text = document.at_css("body")&.text.to_s.squish
-      if body_text.blank? || body_text.match?(/\A(?:loading|please wait|enable javascript|please enable javascript)\b.{0,80}\z/i)
-        raise Stop, "The #{label} page supplied no readable content."
-      end
+      raise Stop, "The #{label} page supplied no readable content." if require_content && !readable_content?(document)
       document
+    end
+
+    def readable_content?(document)
+      body = document.at_css("body")&.text.to_s.squish
+      body.present? && !body.match?(/\A(?:loading|please wait|enable javascript|please enable javascript)\b.{0,80}\z/i)
     end
   end
 end

@@ -28,26 +28,9 @@
                 <figcaption class="lf-links"><%= link_to "Open full-size street map", street, target: "_blank", rel: "noopener" %></figcaption>
               </figure>
             <% end %>
-            <figure class="lf-grid-view" aria-label="North-up local ranking grid">
-              <div class="lf-grid" style="--grid-size:<%= scan.grid_size %>" role="img" aria-label="<%= pins.size %> observed locations. North is up. See the coordinate table for every reading.">
-                <span class="lf-north" aria-hidden="true">↑ N</span>
-                <% pins.each do |point| %>
-                  <% rank = point["rank"]; band = case rank; when 1..3 then "top"; when 4..10 then "mid"; when 11..20 then "lower"; when "20+" then "outside"; else "missing"; end %>
-                  <span class="lf-pin lf-pin-<%= band %>" style="left:<%= point['x'] %>%;top:<%= point['y'] %>%"
-                    title="<%= point['lat'] %>, <%= point['lng'] %> · <%= rank ? "Rank #{rank}" : "No reported rank" %>"><%= rank || "–" %></span>
-                <% end %>
-              </div>
-              <figcaption class="lf-key"><span><i class="lf-pin-top"></i>1–3</span><span><i class="lf-pin-mid"></i>4–10</span>
-                <span><i class="lf-pin-lower"></i>11–20</span><span><i class="lf-pin-outside"></i>20+</span><span><i class="lf-pin-missing"></i>No rank</span></figcaption>
-            </figure>
+            <%= render "shared/maps_pin_grid", pins: pins, grid_size: scan.grid_size %>
           </fieldset>
-          <details class="lf-coordinates">
-            <summary>Ranks at all <%= pins.size %> locations</summary>
-            <div class="lf-table-scroll" role="region" aria-label="Scan coordinates" tabindex="0"><table>
-              <thead><tr><th scope="col">Latitude</th><th scope="col">Longitude</th><th scope="col">Maps rank</th></tr></thead>
-              <tbody><% pins.each do |point| %><tr><td><%= point["lat"] %></td><td><%= point["lng"] %></td><td><%= point["rank"] || "No reported rank" %></td></tr><% end %></tbody>
-            </table></div>
-          </details>
+          <%= render "shared/maps_coordinates", pins: pins %>
         <% else %>
           <div class="lf-empty"><%= ui_icon(:map_pin, size: 28) %><h3>Scan summary available</h3>
             <p>This saved report has no pin coordinates. A connected Local Falcon account can retrieve available pins for recent scans on its next sync.</p></div>

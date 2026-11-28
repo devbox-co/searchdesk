@@ -7,6 +7,8 @@ class ProspectAuditProviderJob < ApplicationJob
     return unless audit && %w[queued pending].include?(audit.provider_status)
     return unless %w[complete partial failed].include?(audit.website_status)
 
+    return dataforseo_lookup(audit) if audit.lookup_provider == "dataforseo"
+
     unless audit.authorised? && ProspectAudit.provider_enabled?(audit.site)
       audit.update!(provider_status: "failed")
       return
@@ -20,6 +22,19 @@ class ProspectAuditProviderJob < ApplicationJob
   end
 
   private
+
+  def dataforseo_lookup(audit)
+    query, scope = Tracking::ProspectSearch.claim(audit, "lookup")
+    return unless scope
+
+    items = Tracking::DataForSeo.new.prospect_serp(keyword: query, location_code: scope.fetch("location_code"))
+    report = Tracking::ProspectSearch.lookup_summary(items, audit, scope)
+    ProspectAudit.where(id: audit.id, provider_status: "submitting")
+      .update_all(provider_status: "complete", provider_report: report, updated_at: Time.current)
+  rescue Tracking::DataForSeo::Unavailable
+    ProspectAudit.where(id: audit.id, provider_status: "submitting")
+      .update_all(provider_status: "unconfirmed", updated_at: Time.current)
+  end
 
   def submit(audit)
     claimed = ProspectAudit.where(id: audit.id, provider_status: "queued")

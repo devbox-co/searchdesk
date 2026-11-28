@@ -13,13 +13,14 @@ module SiteAudits
     ADDRESS_PROPERTIES = %w[streetAddress addressLocality addressRegion postalCode addressCountry].freeze
 
     def self.extract(document, page_url, site_host)
-      nodes = document.css("script[type]").select do |script|
-        script["type"].to_s.strip.casecmp?("application/ld+json")
-      end.first(12).flat_map { |script| graph_nodes(script.text) }
-      matches = nodes.select do |node|
-        types(node).any? && same_storefront_page?(page_url, node)
-      end
+      matches = business_nodes(document).select { |node| same_storefront_page?(page_url, node) }
       fingerprint(matches.first, site_host) if matches.one?
+    end
+
+    def self.business_nodes(document)
+      document.css("script[type]").select do |script|
+        script["type"].to_s.strip.casecmp?("application/ld+json")
+      end.first(12).flat_map { |script| graph_nodes(script.text) }.select { |node| types(node).any? }
     end
 
     def self.fingerprint(node, site_host)

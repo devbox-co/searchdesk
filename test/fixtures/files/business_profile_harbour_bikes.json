@@ -1,0 +1,9 @@
+{
+  "name": "locations/123456789",
+  "title": "Harbour Bikes Fixture",
+  "websiteUri": "https://www.harbour-bikes.example/repairs",
+  "phoneNumbers": {},
+  "categories": {"primaryCategory": {"name": "categories/gcid:bicycle_repair_shop"}},
+  "regularHours": {"periods": []},
+  "metadata": {"ignored": "PRIVATE_FIXTURE_SENTINEL"}
+}

@@ -1,0 +1,43 @@
+<% content_for :title, "Citation fix checklist" %>
+<div class="schedule-view">
+  <header class="rank-heading schedule-page-heading">
+    <div>
+      <h1>Citation fix checklist</h1>
+      <p class="rank-intro">Mark fixes you’ve made. A later comparable audit has to confirm that the issue cleared.</p>
+    </div>
+    <%= link_to "E3 workflow setup", setup_seo_workflows_path(anchor: "E3"), class: "button" %>
+  </header>
+
+  <% if @entries.empty? %>
+    <p>No citation fixes to track. Import a citation audit or run E3 from Workflow setup.</p>
+  <% else %>
+    <ul class="schedule-list citation-fix-list" role="list">
+      <% @entries.each do |entry| %>
+        <li>
+          <h2><%= entry.directory %> · <%= entry.issue.humanize %></h2>
+          <p>
+            <strong><%= SeoWorkflows::CitationChecklist::PRIORITIES.fetch(entry.priority) %></strong>
+            · <%= entry.status_label %>
+          </p>
+          <p><%= SeoWorkflows::CitationChecklist::ACTIONS.fetch(entry.issue) %></p>
+          <p><%= link_to "Original evidence · #{entry.baseline.observed_on}", source_snapshot_path(entry.baseline, anchor: "directory-#{entry.directory}") %>
+            · <%= entry.baseline.provider == SeoWorkflows::CitationChecklist::LIVE ? "Local SEO Data" : "Imported audit" %></p>
+          <% if entry.mark %>
+            <p>Fix marked on <%= entry.mark.created_at.in_time_zone(current_site.time_zone).to_date %>.</p>
+          <% end %>
+          <% if entry.followup %>
+            <p>
+              <%= link_to "#{entry.followup_label} · #{entry.followup.observed_on}",
+                source_snapshot_path(entry.followup, anchor: entry.followup_anchor) %>
+            </p>
+          <% end %>
+          <% if workspace_owner? && entry.mark.nil? %>
+            <%= button_to "Mark fix made", mark_citation_fix_seo_workflows_path, params: {
+              snapshot_id: entry.baseline.id, directory: entry.directory, issue: entry.issue
+            }, class: "button" %>
+          <% end %>
+        </li>
+      <% end %>
+    </ul>
+  <% end %>
+</div>

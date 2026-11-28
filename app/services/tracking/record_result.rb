@@ -12,12 +12,14 @@ module Tracking
       coverage = attributes.fetch(:coverage)
       status = attributes.fetch(:status)
       evidence = metadata.except(GooglePlacement::KEY, OrganicPageOverlap::KEY, ListingEvidence::KEY,
-        GoogleAiOverview::KEY, GoogleLocalServices::KEY, GoogleLocalPack::KEY).merge(attributes.fetch(:evidence))
+        GoogleAiOverview::KEY, GoogleLocalServices::KEY, GoogleLocalPack::KEY, GoogleSearchAds::KEY, GoogleSearchAds::RECEIPT_KEY).merge(attributes.fetch(:evidence))
       evidence.merge!("method" => series.settings.fetch("method"), "series_fingerprint" => series.fingerprint)
       evidence["reference"] = reference
       evidence.compact!
       if series.source == "dataforseo"
         evidence[GoogleLocalPack::KEY] = GoogleLocalPack.read(items)
+        search_ads = GoogleSearchAds.read(items, metadata[GoogleSearchAds::RECEIPT_KEY])
+        evidence[GoogleSearchAds::KEY] = search_ads if search_ads
         profile = GooglePlacement.profile_for(series.site)
         placement = GooglePlacement.read(items:, organic: attributes, depth: series.settings.fetch("depth"), profile: profile)
         evidence[GooglePlacement::KEY] = placement if placement

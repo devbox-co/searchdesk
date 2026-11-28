@@ -36,7 +36,23 @@
         <% if key == "M1" %>
           <%= render "maps_scan", guide: @guide %>
         <% end %>
+        <% if key == "M3" && workspace_owner? %>
+          <%= render "profile_edit_approval", baseline: @guide.profile_edit_baseline %>
+        <% end %>
+        <% if key == "E2" && workspace_owner? %>
+          <% if @guide.publish_ready %>
+            <%= button_to "Choose an unanswered Google review", inspect_live_business_profile_path, form: { data: { turbo: false } }, class: "button" %>
+          <% elsif BusinessProfileConnection.allowed_for?(current_site) %>
+            <%= link_to "Connect Google Business Profile", business_profile_path, class: "button" %>
+          <% end %>
+        <% end %>
+        <% if key == "E3" %>
+          <%= link_to "Open citation fix checklist", citation_checklist_seo_workflows_path, class: "button" %>
+          <%= link_to "Import citation CSV", citation_csv_seo_workflows_path, class: "button" if workspace_owner? %>
+        <% end %>
         <% if key == "M5" %>
+          <%= render "m5_brand_aliases", site: current_site if workspace_owner? %>
+          <%= render "ai_monitoring", guide: @guide %>
           <%= render "ai_sampling", settings: @guide.ai_settings, samples: @guide.ai_samples %>
         <% end %>
         <dl class="facts">
@@ -56,6 +72,10 @@
         <% if key == "E4" %>
           <%= render "page_comparison", samples: @guide.page_comparisons %>
         <% end %>
+        <% if key == "P2" %>
+          <%= link_to "Open competitor review monitoring", competitor_reviews_seo_workflows_path, class: "button" %>
+          <%= link_to "Open competitor Search ads evidence", competitor_ads_seo_workflows_path, class: "button" %>
+        <% end %>
         <% if key == "P2" && @guide.competitor_series.present? %>
           <%= render "serp_recovery", series: @guide.competitor_series, action_label: "Recover ranking evidence",
             recovery_path: recover_competitor_evidence_seo_workflows_path %>
@@ -64,7 +84,7 @@
             recovery_path: recover_local_services_evidence_seo_workflows_path %>
         <% end %>
         <% if SeoWorkflows::Catalogue::PREVIEW_KEYS.include?(key) %>
-          <%= link_to "Preview current period", evidence_preview_seo_workflows_path(template: key), class: "button" %>
+          <%= link_to(key == "M2" ? "Preview saved weekly reviews" : "Preview current period", evidence_preview_seo_workflows_path(template: key), class: "button") %>
         <% end %>
         <% if workspace_owner? %>
           <div class="schedule-actions">

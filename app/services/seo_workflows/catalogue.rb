@@ -1,6 +1,6 @@
 module SeoWorkflows
   module Catalogue
-    PREVIEW_KEYS = %w[M1 M4 M5 E3 E4 R1 R2 R4 P2].freeze
+    PREVIEW_KEYS = %w[M1 M2 M3 M4 M5 E3 E4 R1 R2 R4 P2].freeze
     Template = Data.define(:key, :name, :tier, :cadence, :reader, :limitation) do
       def available? = reader.present?
 
@@ -29,9 +29,9 @@ module SeoWorkflows
       Template.new("M2", "Review velocity monitor", :autonomous, :weekly, :reviews, "Compares weekly review counts from DataForSEO, Local SEO Data or authorised imports and flags review issues."),
       Template.new("M3", "Business Profile change monitor", :autonomous, :daily, :profile_changes, "Compares verified daily Google Business Profile samples and authorised field exports."),
       Template.new("M4", "Local Services Ads rankings monitor", :autonomous, :weekly, :lsa, "Compares dedicated Local SEO Data scans, imported positions and matches from saved Google Local Services panels."),
-      Template.new("M5", "AI visibility monitor", :autonomous, :monthly, :ai_visibility, "Compares imported mentions and citations. Uses saved Google AI Overview links and ChatGPT, Gemini and Perplexity samples when available."),
+      Template.new("M5", "AI visibility monitor", :autonomous, :monthly, :ai_visibility, "Compares scheduled citations across the approved engines and shows coverage gaps. Also reports saved and imported evidence."),
       Template.new("E1", "Business Profile post drafts", :queue, :monthly, :post_drafts, "Builds an owner-reviewed post draft from supplied public service details. Publication is manual."),
-      Template.new("E2", "Review response drafts", :queue, :weekly, :reply_drafts, "Builds a draft reply from the rating and a local reference. Publication is manual."),
+      Template.new("E2", "Review response drafts", :queue, :weekly, :reply_drafts, "Lets owners choose an unanswered review and approve an exact reply. Publication requires a separate confirmation."),
       Template.new("E3", "Citation audit", :autonomous, :quarterly, :citations, "Audits directory name, address and phone checks from Local SEO Data or authorised imports."),
       Template.new("E4", "Local page content audit", :queue, :quarterly, :audit, "Queues assigned landing-page findings and drafts from the owner’s brief. Publication is manual."),
       Template.new("R1", "Weekly performance report", :autonomous, :weekly, :report, "Compares saved rankings, Maps visibility and review activity across adjacent weeks."),

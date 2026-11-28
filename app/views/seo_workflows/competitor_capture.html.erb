@@ -6,6 +6,8 @@
       <p class="rank-intro"><%= @series.keyword.phrase %> · <%= @series.settings["location"] %> · <%= @series.device %> · <%= @capture.day %></p>
     </div>
     <div class="schedule-actions">
+      <%= link_to "Search ads in this capture", competitor_ad_capture_seo_workflows_path(capture_id: @capture.id), class: "button" %>
+      <%= link_to "Competitor review monitoring", competitor_reviews_seo_workflows_path, class: "button" %>
       <%= link_to "Workflow setup", setup_seo_workflows_path(anchor: "P2"), class: "button" %>
       <%= link_to "Current-period preview", evidence_preview_seo_workflows_path(template: "P2"), class: "button" %>
     </div>
@@ -29,9 +31,22 @@
             <% if listing.key?("reviews") %> · <%= listing.fetch("reviews") %> reviews shown<% end %>
             <% if listing.key?("rating") %> · <%= listing.fetch("rating") %> out of 5<% end %>
             <% if listing["paid_seen"] %> · Matching sponsored listing observed<% end %>
+            <% if @review_monitoring_enabled && !@review_preview && SeoWorkflows::CompetitorReviews.subject(current_site, @capture, listing["cid"]) %>
+              <%= button_to "Preview review sample for #{listing.fetch('name')}",
+                preview_competitor_reviews_seo_workflows_path(capture_id: @capture.id, anchor: "review-sample"),
+                params: { cid: listing.fetch("cid") }, form: { data: { turbo: false } }, class: "button" %>
+            <% end %>
           </li>
         <% end %>
       </ul>
     <% end %>
   </section>
+  <% if workspace_owner? && @sample.fetch("listings").any? && !@review_preview %>
+    <%= render "competitor_ads_target", capture: @capture, listings: @sample.fetch("listings") %>
+  <% end %>
+  <% if @review_preview %>
+    <%= render "competitor_reviews_preview", preview: @review_preview, capture: @capture %>
+  <% elsif workspace_owner? && !@review_monitoring_enabled %>
+    <p>Competitor review sampling uses the site’s <%= link_to "M2 DataForSEO connection", setup_seo_workflows_path(anchor: "M2") %>.</p>
+  <% end %>
 </div>

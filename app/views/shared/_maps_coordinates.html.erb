@@ -1,0 +1,7 @@
+<details class="lf-coordinates">
+  <summary>Ranks at all <%= pins.size %> locations</summary>
+  <div class="lf-table-scroll" role="region" aria-label="Scan coordinates" tabindex="0"><table>
+    <thead><tr><th scope="col">Latitude</th><th scope="col">Longitude</th><th scope="col">Maps rank</th></tr></thead>
+    <tbody><% pins.each do |point| %><tr><td><%= point["lat"] %></td><td><%= point["lng"] %></td><td><%= point["rank"] || "No reported rank" %></td></tr><% end %></tbody>
+  </table></div>
+</details>

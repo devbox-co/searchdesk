@@ -33,13 +33,7 @@ module LocalSeoData
         payload.merge!(sort: "newest", limit: Reviews::LIMIT) if task == "M2"
         payload
       elsif task == "E3"
-        address = ENV["LOCALSEODATA_ADDRESS"].to_s.strip
-        phone = ENV["LOCALSEODATA_PHONE"].to_s.strip
-        return unless address.present? && address.length <= 250 && phone.match?(/\A[+0-9() .-]{7,35}\z/) &&
-          phone.count("0-9").between?(7, 15)
-
-        { business_name: name, address: address, phone: phone, website: "https://#{site.host}",
-          directories: Citations::DIRECTORIES.keys, industry: "none" }
+        Citations.input(name: name, address: ENV["LOCALSEODATA_ADDRESS"], phone: ENV["LOCALSEODATA_PHONE"], host: site.host)
       end
     end
 
@@ -74,7 +68,7 @@ module LocalSeoData
       end
       metrics = { "kind" => KINDS.fetch(task), "host" => site.host, "period_on" => day.iso8601,
         "scope_digest" => scope, "state" => "collecting" }
-      metrics["sandbox"] = ENV["LOCALSEODATA_API_KEY"].start_with?("sk_test_") if %w[M3 M4].include?(task)
+      metrics["sandbox"] = ENV["LOCALSEODATA_API_KEY"].start_with?("sk_test_") if %w[M3 M4 E3].include?(task)
       metrics.merge!("query" => input.fetch(:keyword), "market" => input.fetch(:location)) if task == "M4"
       return if %w[M2 M3].include?(task) && receipt(site, task, day)&.provider == DataForSeoCollection::PROVIDER
 

@@ -1,0 +1,10 @@
+<ul>
+  <% findings.each do |finding| %>
+    <li>
+      <%= finding.fetch("message") %>
+      <% if (reference = finding["reference"]) %>
+        · <%= link_to reference.fetch("title"), reference.fetch("url"), rel: "noreferrer" %>
+      <% end %>
+    </li>
+  <% end %>
+</ul>

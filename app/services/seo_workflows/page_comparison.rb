@@ -24,13 +24,13 @@ module SeoWorkflows
         day = Time.current.in_time_zone(site.time_zone).to_date
         records = scope(site).where(created_at: day.in_time_zone(site.time_zone)...(day + 1).in_time_zone(site.time_zone))
         fingerprint = Digest::SHA256.hexdigest(urls.values.map(&:to_s).to_json)
-        identity = "page-comparison-#{day}-#{fingerprint}"
+        identity = "page-comparison-v2-#{day}-#{fingerprint}"
         snapshot = records.find_by(external_id: identity)
         return snapshot if snapshot
         raise Unavailable, "This site has reached today's page comparison limit." if records.count >= DAILY_LIMIT
 
         snapshot = records.create!(external_id: identity, title: TITLE, observed_on: day,
-          scope: "One public HTML reading per page. Content counts cover the main landmark when it can be identified.",
+          scope: "Public HTTP source and an isolated browser capture per page. Content counts cover the main landmark when it can be identified.",
           metrics: { "host" => site.host, "status" => "queued", "urls" => urls.transform_values(&:to_s) })
       end
       raise ActiveJob::EnqueueError unless SeoPageComparisonJob.perform_later(snapshot.id, owner_id)
@@ -63,7 +63,7 @@ module SeoWorkflows
       return unless urls
 
       pages = urls.transform_values { |uri| SiteAudits::PageSignals.new(uri).call }
-      count = pages.count { |_, page| page["status"] == "observed" }
+      count = pages.count { |_, page| page["status"] == "observed" || page.dig("render", "signals", "status") == "observed" }
       snapshot.update!(observed_on: Time.current.in_time_zone(site.time_zone).to_date,
         metrics: snapshot.metrics.merge("status" => %w[unavailable partial complete].fetch(count), "pages" => pages))
     end
@@ -77,6 +77,14 @@ module SeoWorkflows
       when "cancelled" then "Cancelled because the site or approval changed."
       else "The comparison is unavailable."
       end
+    end
+
+    def self.render_coverage(snapshot)
+      renders = snapshot.metrics.fetch("pages", {}).values.filter_map { |page| page["render"] }
+      return if renders.empty?
+
+      ready = renders.count { |render| render["status"] == "complete" }
+      "Rendered checks complete for #{ready} of #{SIDES.size} pages."
     end
 
     def self.urls_for(site, own_url, competitor_url)

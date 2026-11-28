@@ -4,6 +4,7 @@ class Site < ApplicationRecord
   encrypts :seo_slack_webhook
   self.filter_attributes += [:seo_slack_webhook]
   has_one :business_profile_connection, dependent: :destroy
+  has_many :business_profile_edit_approvals, dependent: :delete_all
   belongs_to :workspace
   has_many :site_audits, dependent: :delete_all
   has_many :prospect_audits, dependent: :delete_all
@@ -12,10 +13,13 @@ class Site < ApplicationRecord
   has_many :source_snapshots, dependent: :delete_all
   has_many :project_tasks, dependent: :delete_all
   has_many :seo_workflow_schedules, dependent: :delete_all
+  has_many :citation_fixes, dependent: :delete_all
   has_many :seo_workflow_runs, dependent: :delete_all
+  has_one :ai_visibility_schedule, dependent: :delete
   has_many :keywords, dependent: :destroy
   has_one :search_console_connection, dependent: :destroy
   has_one :local_falcon_connection, dependent: :destroy
+  has_one :local_falcon_scan_schedule, dependent: :destroy
   has_one :analytics_connection, dependent: :destroy
   has_many :site_report_links, dependent: :destroy
 
@@ -28,6 +32,8 @@ class Site < ApplicationRecord
     format: { with: HOST_FORMAT, message: "must be a domain such as example.com" }
   validates :language, format: { with: /\A[a-z]{2,3}(?:-[A-Za-z]{2,4})?\z/, message: "must be a language code, such as en" }
   validates :tracking_mode, inclusion: { in: TRACKING_MODES }
+  validates :m1_solv_drop_threshold, :m1_rank_drop_threshold,
+    numericality: { greater_than_or_equal_to: 0.01, less_than_or_equal_to: 100 }, allow_blank: true
   validate :recognized_time_zone
 
   def self.normalize_hostname(input)

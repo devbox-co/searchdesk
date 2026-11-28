@@ -1,0 +1,5 @@
+<ul>
+  <% links.each do |entry| %>
+    <li><%= link_to entry.fetch("label"), entry.fetch("path") %></li>
+  <% end %>
+</ul>

@@ -1,6 +1,8 @@
 class SeoWorkflowNotificationsJob < ApplicationJob
   def perform
     now = Time.current
+    SeoWorkflowRun.where(template_key: "E2", created_at: ..(now - SeoWorkflows::ReviewReply::RETENTION))
+      .where.not(review_binding: nil).find_each(&:forget_review!)
     BusinessProfilePublication.where(status: "sending", attempted_at: ..(now - 1.hour)).update_all(status: "uncertain")
     BusinessProfilePublication.where(attempted_at: ..(now - 29.days)).where.not(provider_reference: nil)
       .update_all(provider_reference: nil)

@@ -1,0 +1,8 @@
+{
+  "claims": [
+    {"id": "check-name", "statement": "Check the listing name against the current policy.", "source_ids": ["today"], "contradicting_source_ids": ["old"], "refresh_due": "2026-11-30", "assessment": "contested"},
+    {"id": "check-hours", "statement": "Recheck the opening hours guidance.", "source_ids": ["inactive"], "contradicting_source_ids": [], "refresh_due": "2026-12-01", "assessment": "provisional"},
+    {"id": "check-phone", "statement": "Review the phone number recommendation.", "source_ids": ["later"], "contradicting_source_ids": [], "refresh_due": "2026-11-26", "assessment": "accepted"},
+    {"id": "old-claim", "statement": "Obsolete advice.", "source_ids": ["old"], "contradicting_source_ids": [], "refresh_due": "2026-11-12", "assessment": "deprecated"}
+  ]
+}

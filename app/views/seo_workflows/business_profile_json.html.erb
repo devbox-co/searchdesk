@@ -1,0 +1,29 @@
+<% content_for :title, "Import Business Profile JSON" %>
+<div class="form-page">
+  <%= link_to "← SEO tasks", seo_workflows_path(anchor: "workflow-evidence"), class: "back" %>
+  <h1>Import Business Profile JSON</h1>
+  <p>Selected site · <%= current_site.host %></p>
+
+  <% if @profile_reading %>
+    <h2>Listing preview</h2>
+    <p>Observation date · <%= compact_date(Date.iso8601(@profile_reading.fetch("observed_on"))) %></p>
+    <%= render "source_snapshots/business_profile_json", reading: @profile_reading %>
+    <p>Searchdesk saves the listing summary, field coverage and file fingerprint.</p>
+    <%= form_with url: save_business_profile_json_seo_workflows_path, data: { turbo: false } do |form| %>
+      <%= hidden_field_tag :preview_token, @preview_token %>
+      <p><%= check_box_tag :confirmed_profile, "1", false, required: true %>
+        <%= label_tag :confirmed_profile, "I may use this export and confirm that this listing belongs to the selected site." %></p>
+      <%= form.submit "Save evidence", class: "button solid" %>
+      <%= link_to "Choose another file", business_profile_json_seo_workflows_path, class: "button" %>
+    <% end %>
+  <% else %>
+    <p>Choose an authorised Google Business Profile location JSON file. It must contain one listing with a Google location resource name, business title and website matching this site.</p>
+    <%= form_with url: preview_business_profile_json_seo_workflows_path, multipart: true, class: "schedule-evidence-form", data: { turbo: false } do |form| %>
+      <%= form.label :observed_on, "Observation date" %>
+      <%= form.date_field :observed_on, required: true, max: Time.current.in_time_zone(current_site.time_zone).to_date %>
+      <%= form.label :profile_export, "Location JSON (up to 256 KiB)" %>
+      <%= form.file_field :profile_export, accept: ".json,application/json", required: true %>
+      <%= form.submit "Preview listing and coverage", class: "button solid" %>
+    <% end %>
+  <% end %>
+</div>

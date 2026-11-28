@@ -1,0 +1,90 @@
+<section class="schedule-section">
+  <h2>Monthly performance at a glance</h2>
+  <p><%= report.fetch("start") %> through <%= report.fetch("end") %> compared with
+    <%= report.fetch("previous_start") %> through <%= report.fetch("previous_end") %>.
+    <strong><%= report.fetch("coverage").humanize %> coverage</strong>.</p>
+  <ul>
+    <% report.fetch("summary").each do |line| %><li><%= line %></li><% end %>
+  </ul>
+</section>
+<section class="schedule-section">
+  <h2>Month-over-month evidence</h2>
+  <dl class="weekly-measures">
+    <div>
+      <dt>Organic rankings</dt>
+      <dd>
+        <% organic = report.fetch("organic") %>
+        <% if organic.fetch("changes").any? %>
+          <ul>
+            <% organic.fetch("changes").each do |item| %>
+              <% before, after = item.values_at("previous", "current") %>
+              <li><%= item.fetch("term") %> · <%= [item.fetch("device").capitalize, item["market"]].compact.join(" · ") %> ·
+                <%= before["position"] || "Outside the tracked results" %> on <%= before.fetch("date") %> →
+                <%= after["position"] || "Outside the tracked results" %> on <%= after.fetch("date") %>
+                <%= link_to "View keyword history", item.fetch("source_path"), class: "schedule-source-link" %></li>
+            <% end %>
+          </ul>
+        <% else %>
+          <p>No measured position changes to show for the two periods.</p>
+        <% end %>
+      </dd>
+    </div>
+    <div>
+      <dt>Maps visibility</dt>
+      <dd>
+        <% maps = report.fetch("maps") %>
+        <% if (current = maps["current"]) %>
+          <% prior = maps.fetch("previous", {}) %>
+          <p><strong><%= maps.fetch("keyword") %></strong></p>
+          <% if current["share"] %>
+            <p>Top-three coverage <%= current["share"] %>% <%= render "seo_workflows/weekly_direction",
+              current: current["share"], previous: prior["share"], lower_is_better: false, unit: "%" %></p>
+          <% end %>
+          <% if current["average_rank"] %>
+            <p>Average rank <%= current["average_rank"] %> <%= render "seo_workflows/weekly_direction",
+              current: current["average_rank"], previous: prior["average_rank"], lower_is_better: true, unit: "" %></p>
+          <% end %>
+          <p><%= link_to "Current grid · #{current.fetch('date')}", current.fetch("source_path"), class: "schedule-source-link" %></p>
+          <% if prior.any? %><p><%= link_to "Prior grid · #{prior.fetch('date')}", prior.fetch("source_path"), class: "schedule-source-link" %></p><% end %>
+        <% else %>
+          <p>Current Maps grid unavailable.</p>
+        <% end %>
+      </dd>
+    </div>
+    <div>
+      <dt>Google reviews</dt>
+      <dd>
+        <% reviews = report.fetch("reviews") %>
+        <% [["previous", "Prior period"], ["current", "Current period"]].each do |key, label| %>
+          <% period = reviews.fetch(key) %>
+          <p><strong><%= label %></strong> · <%= period.fetch("covered_weeks") %> of <%= period.fetch("expected_weeks") %> complete weeks covered.</p>
+          <% if period.key?("new_reviews") %>
+            <p><%= pluralize(period.fetch("new_reviews"), "new review") %> in covered weeks.
+              <% if period["average_rating"] %>Average rating of new reviews <%= period["average_rating"] %> out of 5.<% end %></p>
+            <% period.fetch("sources").each_with_index do |path, index| %>
+              <%= link_to "#{label} review evidence #{index + 1}", path, class: "schedule-source-link" %>
+            <% end %>
+          <% end %>
+          <% if period.fetch("missing_weeks").any? %><p>Missing weeks ending <%= period.fetch("missing_weeks").join(", ") %>.</p><% end %>
+        <% end %>
+      </dd>
+    </div>
+  </dl>
+</section>
+<% if report.fetch("gaps").any? %>
+  <section class="schedule-section">
+    <h2>Coverage gaps</h2>
+    <ul><% report.fetch("gaps").each do |gap| %><li><%= gap %></li><% end %></ul>
+  </section>
+<% end %>
+<section class="schedule-section">
+  <h2>Next month’s priorities</h2>
+  <ol>
+    <% report.fetch("priorities").each do |priority| %>
+      <li>
+        <p><strong><%= priority.fetch("action") %></strong> <%= priority.fetch("measure") %>
+          <%= link_to "Open evidence or setup", priority.fetch("source_path"), class: "schedule-source-link" %></p>
+      </li>
+    <% end %>
+  </ol>
+</section>

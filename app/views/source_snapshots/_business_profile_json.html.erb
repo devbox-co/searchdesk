@@ -1,0 +1,14 @@
+<dl class="facts">
+  <dt>Business Profile listing</dt><dd><%= reading.fetch("listing_title") %></dd>
+  <dt>Website</dt><dd><%= reading.fetch("website") %></dd>
+  <% if reading["resource"] %>
+    <dt>Google location resource</dt><dd><%= reading.fetch("resource") %></dd>
+  <% end %>
+</dl>
+<h2>Field coverage</h2>
+<dl class="facts">
+  <% SeoWorkflows::BusinessProfileJsonImport::FIELDS.each do |field, label| %>
+    <dt><%= label %></dt>
+    <dd><%= SeoWorkflows::BusinessProfileJsonImport.field_status(reading.fetch("fields").fetch(field)) %></dd>
+  <% end %>
+</dl>

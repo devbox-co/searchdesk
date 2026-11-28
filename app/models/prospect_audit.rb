@@ -5,6 +5,10 @@ class ProspectAudit < ApplicationRecord
 
   belongs_to :site
   belongs_to :requested_by, class_name: "User", optional: true
+  belongs_to :citation_requested_by, class_name: "User", optional: true
+  serialize :citation_inputs, coder: JSON, type: Hash
+  encrypts :citation_inputs
+  validates :citation_status, inclusion: { in: %w[off queued submitting complete failed unconfirmed] }
   validates :target_host, format: { with: Site::HOST_FORMAT }
   validates :business_name, :market, :keyword, presence: true, length: { maximum: 120 },
     format: { without: /[<>[:cntrl:]]|[\w.+-]+@[\w.-]+\.[a-z]{2,}/i }
@@ -14,23 +18,26 @@ class ProspectAudit < ApplicationRecord
 
   normalizes :target_host, with: ->(value) { Site.normalize_hostname(value) }
   normalizes :business_name, :market, :keyword, with: ->(value) { value.strip }
-  self.filter_attributes += [:provider_job_id]
+  self.filter_attributes += %i[provider_job_id citation_inputs]
 
-  def self.request_for(site:, user:, attributes:, provider:)
+  def self.request_for(site:, user:, attributes:, provider:, dataforseo_scope: nil)
     now = Time.current
     day = now.in_time_zone(site.time_zone).to_date
     site.with_lock do
       daily = site.prospect_audits.where(site_host: site.host, requested_on: day)
-      audit = daily.build(attributes.merge(requested_by: user, provider_status: provider ? "queued" : "off"))
+      lookup = dataforseo_scope ? "dataforseo" : "local_seo_data"
+      audit = daily.build(attributes.merge(requested_by: user, provider_status: provider ? "queued" : "off", lookup_provider: lookup))
+      audit.dataforseo_scopes = { "lookup" => dataforseo_scope } if dataforseo_scope
       identity = audit.slice(:target_host, :business_name, :market, :keyword)
       existing = daily.find_by(identity)
       if existing
         if provider && existing.provider_status == "off"
-          unless provider_enabled?(site) && !daily.where.not(provider_status: "off").exists?
+          unless audit.lookup_enabled? && !daily.where.not(provider_status: "off").exists?
             audit.errors.add(:base, "Provider collection is unavailable or already reserved for this site today.")
             return audit
           end
-          existing.update!(provider_status: "queued", requested_by: user)
+          scopes = existing.dataforseo_scopes.merge(audit.dataforseo_scopes)
+          existing.update!(provider_status: "queued", lookup_provider: lookup, dataforseo_scopes: scopes, requested_by: user)
         end
         return existing
       end
@@ -56,10 +63,19 @@ class ProspectAudit < ApplicationRecord
       ENV["LOCALSEODATA_ALLOWED_TASKS"].to_s.split(",").map(&:strip).include?("P1")
   end
 
+  def lookup_enabled?
+    if lookup_provider == "dataforseo"
+      scope = Tracking::ProspectSearch.settings(site)
+      scope.present? && scope == dataforseo_scopes["lookup"] && Tracking::ProspectSearch.plain_query?(keyword)
+    else
+      self.class.provider_enabled?(site)
+    end
+  end
+
   private
 
   def paid_provider_enabled
-    if provider_status == "queued" && !self.class.provider_enabled?(site)
+    if provider_status == "queued" && !lookup_enabled?
       errors.add(:base, "Provider collection is disabled for this site.")
     end
   end

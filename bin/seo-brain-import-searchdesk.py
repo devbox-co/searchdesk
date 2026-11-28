@@ -24,7 +24,7 @@ def main():
     except (AttributeError, KeyError, OSError, TypeError, ValueError) as error:
         parser.exit(2, f"ERROR: {error}\n")
     action = "Would import" if args.dry_run else "Imported"
-    print(f"{action} {reports} R1 reports and {grids} M1 grids.")
+    print(f"{action} {reports} Searchdesk reports and {grids} M1 grids.")
 
 
 if __name__ == "__main__":

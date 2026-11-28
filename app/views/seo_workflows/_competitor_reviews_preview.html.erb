@@ -1,0 +1,22 @@
+<section class="schedule-section" id="review-sample" aria-labelledby="competitor-reviews-heading">
+  <% fields = preview.fields %>
+  <h2 id="competitor-reviews-heading">Review competitor sample</h2>
+  <p><strong>One billable DataForSEO task</strong> for up to <%= fields.fetch("depth") %> newest Google reviews. This can include up to <%= (fields.fetch("depth") / 10.0).ceil %> billable pages. <%= link_to "Provider pricing", "https://dataforseo.com/pricing/business-data/google-reviews-api" %></p>
+  <dl class="facts">
+    <dt>Google listing</dt><dd><%= fields.fetch("listing_name") %></dd>
+    <dt>Google listing ID (CID)</dt><dd><%= fields.fetch("cid") %></dd>
+    <dt>Search market</dt><dd><%= fields.fetch("market") %></dd>
+    <dt>Latest complete week ends</dt><dd><%= fields.fetch("period_on") %></dd>
+  </dl>
+  <% if preview.blocked_reason %>
+    <p role="status"><%= preview.blocked_reason %></p>
+  <% else %>
+    <%= form_with url: request_competitor_reviews_seo_workflows_path(capture_id: capture.id), data: { turbo: false } do |form| %>
+      <%= hidden_field_tag :approval_token, preview.token %>
+      <p><%= check_box_tag :approved, "1", false, required: true, id: "approve-competitor-reviews" %>
+        <%= label_tag "approve-competitor-reviews", "I approve one billable DataForSEO review task for #{fields.fetch('listing_name')}." %></p>
+      <%= form.submit "Approve competitor review sample", class: "button primary" %>
+    <% end %>
+  <% end %>
+  <%= link_to "Choose another listing", competitor_capture_seo_workflows_path(capture_id: capture.id) %>
+</section>

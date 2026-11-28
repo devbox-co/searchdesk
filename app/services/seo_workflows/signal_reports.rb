@@ -19,19 +19,22 @@ module SeoWorkflows
     end
 
     def ai_visibility(previous_range: nil, captured_only: false)
-      compare_signals("ai_visibility", "AI search", %w[engine prompt market], previous_range: previous_range) do |before, after|
+      scheduled = @template.key == "M5" ? AiVisibilityCycle.report_rows(@site, @day) : []
+      imported = compare_signals("ai_visibility", "AI search", %w[engine prompt market], previous_range: previous_range) do |before, after|
         "Mention: #{yes_no(before.fetch('mentioned'))} → #{yes_no(after.fetch('mentioned'))}. " \
           "Citation: #{yes_no(before.fetch('cited'))} → #{yes_no(after.fetch('cited'))}."
-      end + google_ai_overviews + ai_response_samples(captured_only: captured_only)
+      end
+      scheduled + imported + google_ai_overviews + ai_response_samples(captured_only: captured_only)
     end
 
     def ai_response_samples(captured_only:)
       samples = @site.source_snapshots.where(provider: AiVisibilitySample::PROVIDER, observed_on: @start..@day)
         .where("metrics->>'host' = ?", @site.host)
+      samples = samples.where("metrics->>'cycle_id' IS NULL") if @template.key == "M5"
       samples = samples.where("metrics->>'status' = 'captured'") if captured_only
       samples.order(observed_on: :desc, id: :desc).limit(20).map do |snapshot|
         sample = snapshot.metrics
-        coverage = AiVisibilitySample.status_text(snapshot)
+        coverage = "#{AiVisibilitySample.status_text(snapshot)} #{BrandMentions.status_text(snapshot)}"
         market = sample["location"] || sample.fetch("country")
         row(snapshot.title, "#{snapshot.observed_on} · #{market} · #{sample.fetch('model')}. #{coverage}",
           source_snapshot_path(snapshot))
@@ -65,7 +68,8 @@ module SeoWorkflows
           "Reviews #{before.fetch('review_count')} → #{after.fetch('review_count')}. " \
           "Ad observed: #{yes_no(before.fetch('active_ad'))} → #{yes_no(after.fetch('active_ad'))}."
       end
-      CompetitorPacks.new(@site, @start, @day, comparison_start: comparison_start, period: period).rows + comparisons
+      packs = CompetitorPacks.new(@site, @start, @day, comparison_start: comparison_start, period: period).rows
+      packs + CompetitorSearchAds.report_rows(@site, @start..@day) + CompetitorReviews.report_rows(@site, @start..@day) + comparisons
     end
 
     def post_drafts

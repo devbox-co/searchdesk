@@ -30,11 +30,20 @@ class SeoWorkflowSchedule < ApplicationRecord
     day = template.period_on(local_time.to_date)
     return unless enabled_for?(day)
 
-    existing = site.seo_workflow_runs.find_by(template_key: template_key, site_host: site.host, period_on: day)
+    existing = site.seo_workflow_runs.find_by(template_key: template_key, site_host: site.host, period_on: day, run_key: "")
     if (existing.nil? || existing.status == "missing_evidence") &&
         LocalSeoData::Collection.scheduled?(site, template_key) && self.class.exists?(id)
       capture = LocalSeoData::Collection.call(site: site, template: template, day: day)
       return if capture == :pending
+    end
+
+    if template_key == "M1" && existing&.status == "complete"
+      scans = LocalFalcon::MapsSummary.verified_scan_scope(site).where(observed_on: (day.beginning_of_week - 35)..day)
+        .where("updated_at > ? AND updated_at <= ?", existing.updated_at, now).where.not(map_grid: nil)
+      if site.updated_at > existing.updated_at || scans.exists?
+        with_lock { existing.refresh_maps_report!(now: now) }
+      end
+      return
     end
 
     if template_key == "R1" && existing&.status == "complete" &&

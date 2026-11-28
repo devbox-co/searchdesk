@@ -7,7 +7,8 @@
       <p class="rank-intro"><%= @audit.target_host %> · <%= @audit.market %> · <%= @audit.requested_on %></p>
       <p>Target search term · <%= @audit.keyword %></p>
     </div>
-    <% if %w[queued running].include?(@audit.website_status) || %w[queued submitting pending].include?(@audit.provider_status) %>
+    <% if %w[queued running].include?(@audit.website_status) || %w[queued submitting pending].include?(@audit.provider_status) ||
+        %w[queued submitting].include?(@audit.citation_status) %>
       <%= link_to "Check progress", prospect_audit_path(@audit), class: "button", data: { turbo: false } %>
     <% end %>
   </header>
@@ -39,11 +40,16 @@
 
   <% unless @audit.provider_status == "off" %>
     <section class="schedule-section">
-      <h2>Local SEO Data lookup</h2>
+      <h2><%= @audit.lookup_provider == "dataforseo" ? "DataForSEO prospect lookup" : "Local SEO Data lookup" %></h2>
       <p><%= @audit.provider_status.humanize %></p>
       <% if @audit.provider_status == "complete" %>
-        <p>The provider matches by business name and market. Confirm the Business Profile identity before using these readings.</p>
         <% evidence = @audit.provider_report %>
+        <% if @audit.lookup_provider == "dataforseo" %>
+          <p>One desktop Google search in <%= evidence.fetch("market") %>. Searchdesk matches the prospect website to sampled results.</p>
+          <p>Local pack coverage: <%= evidence.fetch("pack_coverage").humanize %>. A missing position means the sample did not establish it.</p>
+        <% else %>
+          <p>The provider matches by business name and market. Confirm the Business Profile identity before using these readings.</p>
+        <% end %>
         <dl class="facts">
           <% { "local_pack_position" => "Local pack position", "rating" => "Displayed rating", "reviews_count" => "Review count",
                "profile_completeness" => "Profile completeness (%)", "review_velocity" => "Estimated reviews per month" }.each do |key, label| %>
@@ -69,5 +75,10 @@
         <p>Searchdesk could not confirm the provider result. The submission remains reserved.</p>
       <% end %>
     </section>
+  <% end %>
+  <%= render "maps", audit: @audit, maps: @maps, preview: @maps_preview %>
+  <%= render "ai_visibility", audit: @audit, visibility: @prospect_ai, preview: @ai_preview %>
+  <% if @audit.citation_status != "off" || Tracking::ProspectSearch.approval(current_site) || LocalSeoData::ProspectCitations.enabled?(current_site) %>
+    <%= render "citations", audit: @audit %>
   <% end %>
 </div>

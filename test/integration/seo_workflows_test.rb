@@ -1,6 +1,8 @@
 require "test_helper"
+require "open3"
 
 class SeoWorkflowsTest < ActionDispatch::IntegrationTest
+  include ActiveJob::TestHelper
   setup do
     @user = User.create!(email: "seo-owner@example.test", password: "long-seo-test-password")
     workspace = Workspace.create!(name: "SEO workflow workspace")
@@ -46,10 +48,10 @@ class SeoWorkflowsTest < ActionDispatch::IntegrationTest
       patch record_delivery_seo_workflow_path(run)
       assert_equal "awaiting_approval", run.reload.status
       @membership.update!(role: "manager")
-      patch review_seo_workflow_path(run), params: { decision: "approve" }
+      patch review_seo_workflow_path(run), params: { decision: "approve", revision: run.draft_revision }
       assert_response :forbidden
       @membership.update!(role: "owner")
-      patch review_seo_workflow_path(run), params: { decision: "approve" }
+      patch review_seo_workflow_path(run), params: { decision: "approve", revision: run.draft_revision }
       assert_equal @user.id, run.reload.reviewed_by_id
       assert_nil run.delivered_at
       patch record_delivery_seo_workflow_path(run)
@@ -215,6 +217,119 @@ new.example,,missing,3,,,
       upload_csv("citation_audit", "2026-07-01", headers +
         "one.example,bad-url,listed,1,true,true,true,https://outside.example/public\n")
       assert_equal original, @site.source_snapshots.count
+    end
+  end
+
+  test "E3 prioritises evidence-linked fixes and confirms them only on a later comparable audit" do
+    headers = "directory,listing_key,status,tier,name_match,address_match,phone_match,listing_url,comparison_scope\n"
+    baseline = nil
+    mark_route = mark_citation_fix_seo_workflows_path
+    checklist = citation_checklist_seo_workflows_path
+    mark_fields = { directory: "one.example", issue: "phone_mismatch" }
+    travel_to Time.utc(2026, 7, 1, 10) do
+      upload_csv("citation_audit", "2026-06-30", headers +
+        "one.example,previous,listed,1,true,true,false,https://one.example/business,bath\n" \
+        "three.example,,missing,3,,,,,bath\n")
+      baseline = @site.source_snapshots.sole
+      get setup_seo_workflows_path
+      assert_select "#E3 a[href=?]", checklist
+      post run_seo_workflows_path, params: { template: "E3" }
+      follow_redirect!
+      assert_select "a[href=?]", checklist
+      get checklist
+      assert_select ".citation-fix-list li:first-child", text: /one.example.*Phone mismatch.*Critical.*Open/
+      assert_select ".citation-fix-list li:last-child", text: /three.example.*Missing listing.*Monitor/
+      assert_select "a[href=?]", source_snapshot_path(baseline, anchor: "directory-one.example")
+      get source_snapshot_path(baseline)
+      assert_select "li[id='directory-one.example'] a[href=?]", "https://one.example/business"
+
+      entries = citation_archive_entries
+      title = "Searchdesk E3 Citation audit 2026-06-30 #{baseline.id}"
+      audit_note = entries.fetch("#{title}.md")
+      assert_includes audit_note, "three.example · Checked · Missing listing"
+      assert_includes audit_note, "one.example · Checked · Phone mismatch"
+      assert_includes audit_note, "#{source_snapshot_path(baseline)}#directory-one.example)"
+      assert_includes audit_note, "[[Searchdesk E3 Citation fix tracking]]"
+      assert_includes entries.fetch("_index.md"), "[[#{title}]]"
+      tracking = entries.fetch("Searchdesk E3 Citation fix tracking.md")
+      assert_includes tracking, "Critical · Open"
+      assert_includes tracking, "Monitor · Open"
+
+      @membership.update!(role: "manager")
+      get checklist
+      assert_select "button", text: "Mark fix made", count: 0
+      patch_count = CitationFix.count
+      post mark_route, params: mark_fields.merge(snapshot_id: baseline.id)
+      assert_response :forbidden
+      assert_equal patch_count, CitationFix.count
+      @membership.update!(role: "owner")
+
+      another = Workspace.create!(name: "Separate audit workspace").sites.create!(name: "Elsewhere", host: "else.example", location: "York")
+      foreign = another.source_snapshots.create!(provider: baseline.provider, external_id: baseline.external_id, title: baseline.title,
+        observed_on: baseline.observed_on, scope: "Another site", metrics: baseline.metrics.merge("host" => another.host))
+      assert_no_difference "CitationFix.count" do
+        post mark_route, params: mark_fields.merge(snapshot_id: foreign.id)
+        post mark_route, params: mark_fields.merge(snapshot_id: baseline.id, issue: "address_mismatch")
+      end
+      assert_difference "CitationFix.count", 1 do
+        2.times { post mark_route, params: mark_fields.merge(snapshot_id: baseline.id) }
+      end
+      assert_equal @user.id, @site.citation_fixes.sole.marked_by_id
+      follow_redirect!
+      assert_select ".citation-fix-list li:first-child", text: /Fix marked.*awaiting confirmation/
+      upload_csv("citation_audit", "2026-07-01", headers +
+        "one.example,same-day,listed,1,true,true,true,,bath\n")
+      get checklist
+      assert_select "a", text: /Confirming evidence/, count: 0
+    end
+
+    travel_to Time.utc(2026, 7, 3, 10) do
+      upload_csv("citation_audit", "2026-07-02", headers +
+        "one.example,other-scope,listed,1,true,true,true,,york\n")
+      upload_csv("citation_audit", "2026-07-03", headers +
+        "one.example,unknown,listed,1,true,true,unknown,,bath\n")
+      incomplete = @site.source_snapshots.order(:id).last
+      get checklist
+      assert_select ".citation-fix-list li:first-child", text: /awaiting confirmation.*Inconclusive follow-up/
+      assert_select "a[href=?]", source_snapshot_path(incomplete, anchor: "directory-one.example")
+      assert_select "button", text: "Mark fix made", count: 1
+
+      entries = citation_archive_entries
+      tracking = entries.fetch("Searchdesk E3 Citation fix tracking.md")
+      assert_includes tracking, "Fix marked · awaiting confirmation"
+      assert_includes tracking, "[Inconclusive follow-up]"
+      assert_includes tracking, "#{source_snapshot_path(incomplete)}#directory-one.example)"
+      assert_not_includes tracking, "Confirming evidence"
+      audit_note = entries.fetch("Searchdesk E3 Citation audit 2026-07-03 #{incomplete.id}.md")
+      assert_includes audit_note, "Partial coverage · Unverified fields phone · No confirmed finding"
+    end
+
+    travel_to Time.utc(2026, 7, 6, 10) do
+      upload_csv("citation_audit", "2026-07-04", headers +
+        "one.example,,missing,1,,,,,bath\n")
+      missing = @site.source_snapshots.order(:id).last
+      get checklist
+      assert_select "a[href=?]", source_snapshot_path(missing, anchor: "directory-one.example"), text: /Inconclusive follow-up/
+      upload_csv("citation_audit", "2026-07-05", headers +
+        "one.example,current,listed,1,true,true,true,,bath\n")
+      confirmation = @site.source_snapshots.order(:id).last
+      get checklist
+      assert_select ".citation-fix-list li", text: /Phone mismatch.*Confirmed.*Confirming evidence/
+      assert_select "a[href=?]", source_snapshot_path(confirmation, anchor: "directory-one.example")
+      assert_select "a[href=?]", source_snapshot_path(baseline, anchor: "directory-one.example")
+      upload_csv("citation_audit", "2026-07-06", headers +
+        "one.example,again,listed,1,true,true,false,,bath\n")
+      get checklist
+      assert_select ".citation-fix-list li", text: /Phone mismatch.*Critical.*Open/
+      assert_select ".citation-fix-list li", text: /Phone mismatch.*Critical.*Confirmed/
+      assert_equal 1, @site.citation_fixes.count
+
+      tracking = citation_archive_entries.fetch("Searchdesk E3 Citation fix tracking.md")
+      assert_includes tracking, "Critical · Open"
+      assert_includes tracking, "Critical · Confirmed"
+      assert_includes tracking, "[Confirming evidence]"
+      assert_includes tracking, "#{source_snapshot_path(confirmation)}#directory-one.example)"
+      assert_includes tracking, "#{source_snapshot_path(baseline)}#directory-one.example)"
     end
   end
 
@@ -414,6 +529,22 @@ new.example,,missing,3,,,
   end
 
   private
+
+  def citation_archive_entries
+    assert_no_enqueued_jobs { get download_brain_vault_seo_workflows_path }
+    assert_response :success
+    assert_equal "application/zip", response.media_type
+    output, error, status = Open3.capture3("python3", "-c", <<~'PYTHON', stdin_data: response.body, binmode: true)
+      import io, json, sys
+      from pathlib import PurePosixPath
+      from zipfile import ZipFile
+      with ZipFile(io.BytesIO(sys.stdin.buffer.read())) as archive:
+          print(json.dumps({PurePosixPath(name).name: archive.read(name).decode()
+                            for name in archive.namelist() if "/wiki/citations/" in name}))
+    PYTHON
+    assert status.success?, error
+    JSON.parse(output)
+  end
 
   def upload_csv(kind, day, csv)
     Tempfile.create(["workflow-evidence", ".csv"]) do |file|

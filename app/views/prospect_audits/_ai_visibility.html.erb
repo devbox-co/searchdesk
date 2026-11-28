@@ -1,0 +1,61 @@
+<% samples = visibility.samples.to_a; engines = visibility.engines; labels = SeoWorkflows::AiVisibilitySample::LABELS %>
+<section class="schedule-section" id="ai-visibility" aria-labelledby="prospect-ai-heading">
+  <h2 id="prospect-ai-heading">Prospect AI visibility</h2>
+  <p>Check whether an AI search response cites <strong><%= audit.target_host %></strong>.</p>
+  <% if samples.any? %>
+    <p><strong>Public question</strong> · <%= visibility.question || "Unavailable" %></p>
+    <ul>
+      <% samples.each do |sample| %>
+        <% fields = sample.metrics %>
+        <li>
+          <strong><%= labels.fetch(fields.fetch("engine")) %></strong> · <%= compact_date(sample.observed_on) %> · <%= fields.fetch("country") %>
+          <% if fields["location"] %> · <%= fields.fetch("location") %> · Desktop<% end %>
+          <p><%= SeoWorkflows::AiVisibilitySample.status_text(sample) %></p>
+          <% if fields["reused_snapshot_id"] %>
+            <%= link_to "View reused M5 evidence", source_snapshot_path(fields.fetch("reused_snapshot_id")) %>
+          <% end %>
+        </li>
+      <% end %>
+    </ul>
+    <% if samples.any? { |sample| sample.metrics["status"].in?(%w[queued collecting]) } %>
+      <p><%= link_to "Check AI visibility progress", prospect_audit_path(audit, anchor: "ai-visibility"), class: "button" %></p>
+    <% end %>
+  <% end %>
+  <% if preview %>
+    <% fields = preview.fields; engine = fields.fetch("engine"); question = fields.fetch("prompt"); country = fields.fetch("country") %>
+    <h3>Review AI visibility sample</h3>
+    <p><strong>One billable DataForSEO task</strong> for this engine and question.</p>
+    <% if engine == SeoWorkflows::AiVisibilitySample::GOOGLE %>
+      <p>DataForSEO can charge extra for asynchronous AI Overview loading. <%= link_to "DataForSEO SERP pricing", "https://dataforseo.com/pricing/serp" %></p>
+    <% else %>
+      <p><%= link_to "DataForSEO AI pricing", "https://dataforseo.com/pricing/ai-optimization/llm-responses" %></p>
+    <% end %>
+    <dl class="facts">
+      <dt>Engine</dt><dd><%= labels.fetch(engine) %> · <%= fields.fetch("model") %></dd>
+      <dt>Search market</dt><dd><%= fields.fetch("location", country) %><%= " · Desktop" if engine == SeoWorkflows::AiVisibilitySample::GOOGLE %></dd>
+      <dt>Website to check</dt><dd><%= audit.target_host %></dd>
+      <dt>Exact search text</dt><dd><%= engine == SeoWorkflows::AiVisibilitySample::GOOGLE ? question : Tracking::DataForSeo.ai_prompt(country: country, prompt: question) %></dd>
+    </dl>
+    <% if preview.blocked_reason %>
+      <p role="status"><%= preview.blocked_reason %></p>
+    <% else %>
+      <%= form_with url: request_ai_visibility_prospect_audit_path(audit), data: { turbo: false } do |form| %>
+        <%= hidden_field_tag :approval_token, preview.token %>
+        <p><%= check_box_tag :approved, "1", false, required: true, id: "approve-prospect-ai" %>
+          <%= label_tag "approve-prospect-ai", "I approve one billable DataForSEO sample for #{labels.fetch(engine)}." %></p>
+        <%= form.submit "Approve AI visibility sample", class: "button primary" %>
+      <% end %>
+    <% end %>
+    <%= link_to "Change sample settings", prospect_audit_path(audit, anchor: "ai-visibility") %>
+  <% elsif engines.any? %>
+    <%= form_with url: preview_ai_visibility_prospect_audit_path(audit, anchor: "ai-visibility"), data: { turbo: false } do |form| %>
+      <div class="field"><%= form.label :question, "Public search question" %>
+        <%= form.text_area :question, value: visibility.question, rows: 2, maxlength: 488, required: true, readonly: samples.any? %></div>
+      <div class="field"><%= form.label :engine, "AI engine" %>
+        <%= form.select :engine, engines.map { |engine| [labels.fetch(engine), engine] } %></div>
+      <%= form.submit "Check for saved evidence and preview", class: "button" %>
+    <% end %>
+  <% elsif samples.empty? %>
+    <p>Configure the site’s DataForSEO engines and market in <%= link_to "M5 workflow setup", setup_seo_workflows_path(anchor: "M5") %> to enable sampling.</p>
+  <% end %>
+</section>

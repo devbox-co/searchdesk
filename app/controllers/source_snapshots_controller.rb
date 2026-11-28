@@ -34,14 +34,23 @@ class SourceSnapshotsController < ApplicationController
       @snapshot.metrics["kind"] == LocalSeoData::Collection::KINDS.fetch("M4")
     @profile_monitor = [LocalSeoData::Collection::PROVIDER, LocalSeoData::DataForSeoCollection::PROVIDER].include?(@snapshot.provider) &&
       @snapshot.metrics["kind"] == LocalSeoData::Collection::KINDS.fetch("M3")
-    @data_for_seo_reviews = @snapshot.provider == LocalSeoData::DataForSeoCollection::PROVIDER &&
+    @review_activity = [LocalSeoData::Collection::PROVIDER, LocalSeoData::DataForSeoCollection::PROVIDER].include?(@snapshot.provider) &&
       @snapshot.metrics["kind"] == "review_activity"
+    @competitor_reviews = @snapshot.provider == SeoWorkflows::CompetitorReviews::PROVIDER &&
+      @snapshot.metrics["kind"] == SeoWorkflows::CompetitorReviews::KIND
+    @trustpilot_reviews = @snapshot.provider == SeoWorkflows::EvidenceImport::PROVIDER &&
+      @snapshot.metrics["kind"] == SeoWorkflows::TrustpilotReviews::KIND
+    @business_profile_json = @snapshot.provider == SeoWorkflows::EvidenceImport::PROVIDER &&
+      @snapshot.metrics["kind"] == SeoWorkflows::BusinessProfileJsonImport::KIND
+    @ai_cycle = @snapshot.provider == SeoWorkflows::AiVisibilityCycle::PROVIDER
     @ai_sample = @snapshot.provider == SeoWorkflows::AiVisibilitySample::PROVIDER
     @maps_grid = LocalFalcon::GeogridExport.scope(current_site).exists?(id: @snapshot.id) &&
       LocalFalcon::ScanGrid.new(@snapshot).points.any?
     @maps_scan_request = @snapshot.provider == LocalFalcon::ScanCollection::PROVIDER
     @page_comparison = @snapshot.provider == SeoWorkflows::PageComparison::PROVIDER
-    @citation_import = @snapshot.provider == SeoWorkflows::EvidenceImport::PROVIDER && @snapshot.metrics["kind"] == "citation_audit"
-    raise ActiveRecord::RecordNotFound if (@dedicated_lsa || @profile_monitor || @data_for_seo_reviews || @ai_sample || @maps_scan_request || @page_comparison || @citation_import) && @snapshot.metrics["host"] != current_site.host
+    citation_source = @snapshot.provider.in?([SeoWorkflows::CitationChecklist::IMPORT, SeoWorkflows::CitationChecklist::LIVE]) &&
+      @snapshot.metrics["kind"] == "citation_audit"
+    @citation_audit = citation_source && @snapshot.metrics["records"].is_a?(Array)
+    raise ActiveRecord::RecordNotFound if (@dedicated_lsa || @profile_monitor || @review_activity || @trustpilot_reviews || @competitor_reviews || @ai_sample || @ai_cycle || @maps_scan_request || @page_comparison || citation_source) && @snapshot.metrics["host"] != current_site.host
   end
 end

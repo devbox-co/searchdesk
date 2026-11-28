@@ -12,7 +12,8 @@ module SeoWorkflows
     def rows
       case @template.reader
       when :rankings then rankings + maps_activity + export("geogrid", "Geogrid", %w[ranked_samples top_three_samples])
-      when :reviews then review_activity + export("reviews", "Reviews", %w[rated_rows average_rating])
+      when :reviews
+        review_activity + TrustpilotReviews.report_rows(@site, @day, now: @now) + export("reviews", "Reviews", %w[rated_rows average_rating])
       when :citations then citation_audit + export("citations", "Citations", %w[directory_rows rows_with_reported_status])
       when :audit then landing_page_audit + page_comparisons
       when :report then performance_report
@@ -33,6 +34,12 @@ module SeoWorkflows
       previous_range = @template.period_start(@start - 1)...@start
       ai = ai_visibility(previous_range: previous_range, captured_only: true)
       competitive = competitors(previous_range: previous_range, period: @template.cadence.to_s)
+      if @template.key == "R2"
+        summary = MonthlyPerformance.new(site: @site, day: @day, now: @now)
+          .row(has_saved_evidence: (rows + ai + competitive).any?)
+        return [summary, *rows, *ai, *competitive].compact
+      end
+
       return rows + ai + competitive unless @template.key == "R4"
 
       review = QuarterlyReview.new(site: @site, day: @day, now: @now)
@@ -115,7 +122,8 @@ module SeoWorkflows
       PageComparison.scope(@site).where(observed_on: @start..@day)
         .where("metrics->>'status' IN (?)", %w[complete partial unavailable])
         .order(observed_on: :desc, id: :desc).limit(10).map do |snapshot|
-          row(snapshot.title, "#{snapshot.observed_on} · #{PageComparison.status_text(snapshot)}", source_snapshot_path(snapshot))
+          summary = [PageComparison.status_text(snapshot), PageComparison.render_coverage(snapshot)].compact.join(" ")
+          row(snapshot.title, "#{snapshot.observed_on} · #{summary}", source_snapshot_path(snapshot))
         end
     end
 

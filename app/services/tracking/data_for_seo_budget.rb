@@ -17,8 +17,10 @@ module Tracking
 
     def self.workflow_attempts
       managed = SourceSnapshot.where(provider: LocalSeoData::DataForSeoCollection::PROVIDER)
-        .where("metrics->>'kind' IN ('gbp_monitor', 'review_activity')")
-      managed.or(SourceSnapshot.where(provider: SeoWorkflows::AiVisibilitySample::PROVIDER))
+        .where("metrics->>'kind' IN ('gbp_monitor', 'review_activity', 'competitor_reviews')")
+      prospects = SourceSnapshot.where(provider: SeoWorkflows::ProspectAiVisibility::PROVIDER)
+        .where("metrics->>'reused_snapshot_id' IS NULL")
+      managed.or(prospects).or(SourceSnapshot.where(provider: [SeoWorkflows::AiVisibilitySample::PROVIDER, ProspectSearch::PROVIDER]))
     end
 
     def self.full?(slots, profiles, limit)

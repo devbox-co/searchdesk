@@ -1,0 +1,57 @@
+<% today = Time.current.in_time_zone(current_site.time_zone).to_date %>
+<details <%= "open" if schedule || params[:maps_schedule] == "1" %>>
+  <summary>Recurring Local Falcon scans</summary>
+  <% if schedule %>
+    <p><strong><%= schedule.enabled? ? "Enabled" : "Paused" %></strong> · <%= schedule.keyword_phrase %> ·
+      <%= schedule.frequency.humanize %> · <%= schedule.grid_size %> × <%= schedule.grid_size %> grid ·
+      <%= schedule.radius.to_s("F") %> mi</p>
+    <% if schedule.enabled? %>
+      <p>Next scan date · <%= schedule.next_due_on %> from 08:00 <%= current_site.time_zone %></p>
+    <% end %>
+    <p><%= schedule.credits_reserved(today) %> of <%= schedule.credit_limit %> credits reserved in the last 30 days.</p>
+    <% if schedule.outcome_label %><p>Last check · <%= schedule.outcome_label %> <%= schedule.last_checked_on %></p><% end %>
+    <% if schedule.enabled? %>
+      <%= button_to "Pause recurring scans", pause_recurring_maps_scan_seo_workflows_path, method: :patch, class: "button" %>
+    <% end %>
+  <% end %>
+  <% if guide.maps_revision && guide.maps_keywords.any? %>
+    <p>Each scan uses one existing Local Falcon credit per pin. The limit covers the last 30 days of recurring reservations,
+      including unconfirmed requests. The scan uses the verified listing as its centre.</p>
+    <p>Approval also enables the weekly M1 report for saved results and any configured visibility alerts.</p>
+    <%= form_with scope: :recurring_scan, url: recurring_maps_scan_seo_workflows_path, method: :patch,
+      class: "schedule-evidence-form" do |form| %>
+      <%= form.hidden_field :connection_revision, value: guide.maps_revision %>
+      <div class="field">
+        <%= form.label :keyword_id, "Recurring tracked keyword" %>
+        <%= form.select :keyword_id, guide.maps_keywords.map { |keyword| [keyword.phrase, keyword.id] }, selected: schedule&.keyword_id %>
+      </div>
+      <div class="field">
+        <%= form.label :frequency, "Scan frequency" %>
+        <%= form.select :frequency, LocalFalconScanSchedule::FREQUENCIES.keys.map { |frequency| [frequency.humanize, frequency] },
+          selected: schedule&.frequency || "weekly" %>
+      </div>
+      <div class="field">
+        <%= form.label :size, "Recurring grid size and credits" %>
+        <%= form.select :size, LocalFalcon::ScanCollection::SIZES.map { |size| ["#{size} × #{size} · #{size**2} credits", size] },
+          selected: schedule&.grid_size || 3 %>
+      </div>
+      <div class="field">
+        <%= form.label :radius, "Recurring radius in miles" %>
+        <%= form.number_field :radius, value: schedule&.radius || 3, min: 0.1, max: 100, step: 0.01, required: true %>
+      </div>
+      <div class="field">
+        <%= form.label :first_on, "First scan date" %>
+        <%= form.date_field :first_on, value: [today + 1, schedule&.next_due_on].compact.max,
+          min: today + 1, max: today + 90, required: true %>
+      </div>
+      <div class="field">
+        <%= form.label :credit_limit, "Recurring credit limit (30 days)" %>
+        <%= form.number_field :credit_limit, value: schedule&.credit_limit, min: 9, max: LocalFalconScanSchedule::MAX_CREDITS, required: true %>
+      </div>
+      <label><%= form.check_box :approved, { required: true }, "1", "0" %> Approve recurring Local Falcon credit use up to this limit</label>
+      <%= form.submit "Approve recurring scans", class: "button" %>
+    <% end %>
+  <% else %>
+    <p>Connect Local Falcon, verify the listing and add a tracked keyword to approve recurring scans.</p>
+  <% end %>
+</details>

@@ -1,0 +1,23 @@
+<ul>
+  <% records.each do |record| %>
+    <% issues, tier, directory = record.values_at("issues", "tier", "directory") %>
+    <li id="directory-<%= directory %>">
+      <strong><%= directory %></strong> · Tier <%= tier %>
+      <% if record["unverified"] %>
+        <p>Listing presence unverified.</p>
+      <% elsif issues.any? %>
+        <p><%= SeoWorkflows::CitationChecklist::PRIORITIES.fetch(SeoWorkflows::CitationChecklist.priority(issues, tier)) %>
+          · <%= issues.map(&:humanize).join(", ") %>.</p>
+      <% elsif record["unverified_fields"].blank? && record["comparable"] != false %>
+        <p>No issues recorded.</p>
+      <% end %>
+      <% if record["comparable"] == false %><p>Directory check inconclusive.</p><% end %>
+      <% if record["unverified_fields"].present? %>
+        <p>Unverified fields · <%= record.fetch("unverified_fields").join(", ") %></p>
+      <% end %>
+      <% Array(record["listing_urls"]).each_with_index do |url, index| %>
+        <%= link_to "Open source #{index + 1} ↗", url, target: "_blank", rel: "noopener noreferrer" %>
+      <% end %>
+    </li>
+  <% end %>
+</ul>

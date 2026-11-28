@@ -1,0 +1,18 @@
+<section class="schedule-section" id="search-ad-target">
+  <h2>Track a competitor’s Search ads</h2>
+  <p>Choose a competitor for P2 and enter the domain from its public website.</p>
+  <%= form_with url: save_competitor_ads_target_seo_workflows_path, method: :patch do |form| %>
+    <%= hidden_field_tag :capture_id, capture.id %>
+    <div class="field">
+      <%= form.label :cid, "Competitor listing" %>
+      <%= form.select :cid, listings.map { |listing| [listing.fetch("name"), listing.fetch("cid")] }, { prompt: "Choose a listing" }, required: true %>
+    </div>
+    <div class="field">
+      <%= form.label :domain, "Verified website domain" %>
+      <%= form.text_field :domain, placeholder: "competitor.example", maxlength: 253, required: true %>
+    </div>
+    <p><%= check_box_tag :confirmed, "1", false, required: true, id: "confirm-ad-competitor-domain" %>
+      <%= label_tag "confirm-ad-competitor-domain", "I verified that the domain belongs to this listing." %></p>
+    <%= form.submit "Save competitor website", class: "button" %>
+  <% end %>
+</section>

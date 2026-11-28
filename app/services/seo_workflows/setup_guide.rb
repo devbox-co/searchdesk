@@ -4,20 +4,20 @@ module SeoWorkflows
     ENTRIES = {
       "M1" => Entry.new("Add tracked keywords and save organic readings. Connect Local Falcon and verify the location to request or import a Google Maps grid.",
         "Weekly position movement by device and Maps pin changes where grids match.", :new_keyword_path, %w[geogrid]),
-      "M2" => Entry.new("Ask your operator to bind DataForSEO or Local SEO Data to the exact Place ID. Run the task and check its report for pending collection. You can also import activity covering five Sundays.",
-        "Weekly review volume, coverage, and alerts for drops or low-rated reviews.", :integrations_path, %w[review_activity reviews]),
+      "M2" => Entry.new("Ask your operator to bind DataForSEO or Local SEO Data to the exact Place ID. Run the task and check its report for pending collection. You can also import weekly activity, including Trustpilot review summaries.",
+        "Weekly review volume and sample coverage, recurring praise and concerns when review text is available, and alerts for drops or low-rated reviews.", :integrations_path, ["review_activity", "reviews", TrustpilotReviews::KIND]),
       "M3" => Entry.new("Ask your operator to enable DataForSEO or Local SEO Data for the exact Place ID. Run once to establish a baseline, then enable the daily schedule. Field exports are also supported.",
-        "Business Profile fields that changed between readings, with links to both samples.", :integrations_path, %w[profile_fields]),
+        "Changed Business Profile fields with links to both readings and any matching owner approval.", :integrations_path, %w[profile_fields]),
       "M4" => Entry.new("Use verified Business Profile details and saved DataForSEO searches to check for Local Services Ads. Dedicated scans and paired position exports are also supported.",
         "Weekly position comparison with notifications for significant moves and identifiable new competitors.", :integrations_path, %w[lsa_rankings]),
-      "M5" => Entry.new("Use saved Google AI Overview results, import comparable observations, or run an approved Google AI Overview, ChatGPT, Gemini or Perplexity sample below.",
-        "Monthly mentions and citations with coverage for each source.", :rankings_path, %w[ai_visibility]),
-      "E1" => Entry.new("Import a brief with public service details. Review the exact draft. Connect a verified Business Profile if you use in-app publishing.",
-        "Post draft for owner approval, with a separate publication step when configured.", nil, %w[post_brief]),
-      "E2" => Entry.new("Import unanswered review references and ratings. A verified Google Business Profile connection is needed to publish a reply in Searchdesk.",
+      "M5" => Entry.new("Approve monthly collection for the configured engines below, collect an individual sample, or use saved and imported evidence.",
+        "Monthly coverage by engine, citation drop alerts and links to both comparable readings.", :rankings_path, %w[ai_visibility]),
+      "E1" => Entry.new("Import a brief with public service details. Add public photo URLs or a call-to-action link in the pending draft, then review the preview. Connect a verified Business Profile for in-app publishing.",
+        "Exact post preview for owner approval and separate publication to the verified profile.", nil, %w[post_brief]),
+      "E2" => Entry.new("Choose a current unanswered review from the connected Business Profile, write a reply and approve the preview. You can still import review references and ratings.",
         "Reply draft for owner approval, with a separate publication step for the exact review.", nil, %w[review_queue]),
       "E3" => Entry.new("Import reviewed public directory checks and optional listing links, then preview the current quarter. An operator can also configure Local SEO Data.",
-        "Quarterly audit of mismatches, missing listings, duplicates and checked directories.", :integrations_path, %w[citation_audit citations]),
+        "Quarterly findings and a prioritised fix checklist. A later comparable audit confirms fixes.", :integrations_path, %w[citation_audit citations]),
       "E4" => Entry.new("Assign preferred pages to keywords, run a site audit during the reporting quarter and import a public landing-page brief for copy or schema drafts. Compare a public page on your site with a competitor page for the same service.",
         "Crawl findings and exact drafts for owner review and manual application.", :site_audit_path, %w[landing_page_brief]),
       "R1" => Entry.new("Save rankings, a Maps scan, a website crawl or a review export for the reporting week.",
@@ -28,15 +28,16 @@ module SeoWorkflows
         "Location metrics, priorities, missing reports and recurring issues across the portfolio.", :seo_workflows_path, []),
       "R4" => Entry.new("Save rankings, Maps scans, crawls, reviews, M5 AI evidence or P2 competitor samples during the reporting quarter.",
         "90-day trends, wins, issues, competitor and AI evidence, and ranked priorities for the next quarter.", :source_snapshots_path, %w[reviews]),
-      "P1" => Entry.new("Enter the prospect’s public hostname, business name, market and search term. An optional provider lookup requires an operator-configured key.",
+      "P1" => Entry.new("Enter the prospect’s public hostname, business name, market and search term. On the saved prospect report, optionally check directories using its public address and phone. Provider checks require an operator-configured key.",
         "Private prospect report with page findings and optional ranking, review and competitor observations.", :prospect_audits_path, %w[prospect]),
       "P2" => Entry.new("Track a keyword and market with DataForSEO. Recover evidence from saved DataForSEO rankings below. Comparison requires complete local packs from successive months for the same search, market and device.",
-        "Monthly report of listing movement, review changes and sampled sponsored appearances.", :rankings_path, %w[competitors])
+        "Monthly report of listing movement, evidence-linked competitor review comparisons and sampled sponsored appearances.", :rankings_path, %w[competitors])
     }.freeze
 
     IMPORT_HEADERS = {
       "geogrid" => "rank",
       "review_activity" => "week_ending,new_reviews,average_rating,unanswered_low_rating,new_one_star",
+      TrustpilotReviews::KIND => TrustpilotReviews::HEADERS.join(","),
       "reviews" => "rating",
       "profile_fields" => "field,value",
       "lsa_rankings" => "query,market,position",
@@ -52,10 +53,14 @@ module SeoWorkflows
 
     attr_reader :maps_revision, :maps_keywords, :maps_request, :maps_grid, :page_comparisons, :results, :scheduled, :prospect, :publish_ready, :ai_settings, :ai_samples, :competitor_series, :local_services_series
 
+    attr_reader :ai_monitor_settings, :ai_schedule, :ai_cycle
+
     def initialize(site, owner:)
       @site = site
       if owner
         @ai_settings = AiVisibilitySample.web_settings(site)
+        @ai_monitor_settings = AiVisibilitySample.monitor_settings(site)
+        @ai_schedule = site.ai_visibility_schedule
         @competitor_series = Tracking::SerpEvidenceRecovery.available_series(site, feature: "P2")
         @local_services_series = Tracking::SerpEvidenceRecovery.available_series(site, feature: "M4")
       end
@@ -64,9 +69,12 @@ module SeoWorkflows
       @maps_request = LocalFalcon::ScanCollection.scope(site).order(observed_on: :desc, id: :desc).first
       @maps_grid = LocalFalcon::GeogridExport.scope(site).order(observed_on: :desc, id: :desc).first
       @page_comparisons = PageComparison.scope(site).order(observed_on: :desc, id: :desc).limit(5)
+      @ai_cycle = AiVisibilityCycle.scope(site).order(observed_on: :desc, id: :desc).first
       @ai_samples = site.source_snapshots.where(provider: AiVisibilitySample::PROVIDER)
         .where("metrics->>'host' = ?", site.host).order(created_at: :desc, id: :desc).limit(6)
-      @results = site.seo_workflow_runs.where(site_host: site.host)
+      visible_runs = site.seo_workflow_runs.where(site_host: site.host)
+      visible_runs = visible_runs.where(run_key: "") unless owner
+      @results = visible_runs
         .select(Arel.sql("DISTINCT ON (template_key) seo_workflow_runs.*"))
         .order(Arel.sql("template_key, period_on DESC, id DESC")).index_by(&:template_key)
       @scheduled = site.seo_workflow_schedules.pluck(:template_key).to_set
@@ -78,6 +86,10 @@ module SeoWorkflows
       @has_crawl = site.site_audits.where(host: site.host, status: %w[complete partial]).exists?
       @has_connected_maps = site.local_falcon_connection&.status == "connected"
       @rollup = site.seo_workflow_rollup_enabled? && site.workspace.sites.where(seo_workflow_rollup_enabled: true).count >= 2
+    end
+
+    def profile_edit_baseline
+      BusinessProfileEditApproval.latest_baseline(@site)
     end
 
     def live_schedule?(key)
