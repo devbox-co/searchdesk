@@ -1,5 +1,5 @@
 <% if settings %>
-  <h3>Collect a live citation sample</h3>
+  <h3>Collect a live AI sample</h3>
   <p><strong>Public prompt</strong> <%= settings.fetch(:prompt) %></p>
   <p>Country <%= settings.fetch(:country) %>. Each button queues one billable DataForSEO request.</p>
   <% if settings.fetch(:engines).include?(SeoWorkflows::AiVisibilitySample::GOOGLE) %>
@@ -7,8 +7,22 @@
   <% end %>
   <div class="schedule-actions">
     <% settings.fetch(:engines).each do |engine| %>
-      <%= button_to "Sample #{SeoWorkflows::AiVisibilitySample::LABELS.fetch(engine)}", sample_ai_visibility_seo_workflows_path,
-        params: { engine: engine, revision: settings.fetch(:revision) }, class: "button" %>
+      <% if engine == SeoWorkflows::AiVisibilitySample::CLAUDE %>
+        <details>
+          <summary>Review one Claude sample</summary>
+          <p>One billable DataForSEO task for Claude Haiku with web search.</p>
+          <%= form_with url: sample_ai_visibility_seo_workflows_path do |form| %>
+            <%= hidden_field_tag :engine, engine %>
+            <%= hidden_field_tag :revision, settings.fetch(:revision) %>
+            <p><%= check_box_tag :approved, "1", false, required: true, id: "approve-claude-sample" %>
+              <%= label_tag "approve-claude-sample", "I approve one billable Claude sample." %></p>
+            <%= form.submit "Approve Claude sample", class: "button" %>
+          <% end %>
+        </details>
+      <% else %>
+        <%= button_to "Sample #{SeoWorkflows::AiVisibilitySample::LABELS.fetch(engine)}", sample_ai_visibility_seo_workflows_path,
+          params: { engine: engine, revision: settings.fetch(:revision) }, class: "button" %>
+      <% end %>
     <% end %>
   </div>
 <% elsif workspace_owner? %>
@@ -18,7 +32,8 @@
   <h3>Recent AI samples</h3>
   <ul>
     <% samples.each do |sample| %>
-      <li><%= link_to sample.title, source_snapshot_path(sample) %> · <%= sample.observed_on %> · <%= SeoWorkflows::AiVisibilitySample.status_text(sample) %></li>
+      <li><%= link_to sample.title, source_snapshot_path(sample) %> · <%= sample.observed_on %> · <%= SeoWorkflows::AiVisibilitySample.status_text(sample) %>
+        <p><%= SeoWorkflows::BrandMentions.status_text(sample) %></p></li>
     <% end %>
   </ul>
 <% end %>

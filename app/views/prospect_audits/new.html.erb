@@ -15,7 +15,14 @@
     <%= form.text_field :market, required: true, maxlength: 120 %>
     <%= form.label :keyword, "Target search term" %>
     <%= form.text_field :keyword, required: true, maxlength: 120 %>
-    <% if ProspectAudit.provider_enabled?(current_site) %>
+    <% if (approval = Tracking::ProspectSearch.approval(current_site)) %>
+      <%= form.hidden_field :dataforseo_revision, value: approval.fetch("revision") %>
+      <div>
+        <%= check_box_tag "prospect_audit[provider]", "dataforseo", @audit.lookup_provider == "dataforseo" && @audit.errors.any?,
+          id: "prospect_audit_provider" %>
+        <%= label_tag "prospect_audit_provider", "I approve one billable DataForSEO search for the target term in #{approval.fetch('location')}." %>
+      </div>
+    <% elsif ProspectAudit.provider_enabled?(current_site) %>
       <div>
         <%= check_box_tag "prospect_audit[provider]", "1", @audit.provider_status == "queued" && @audit.errors.any?,
           id: "prospect_audit_provider" %>

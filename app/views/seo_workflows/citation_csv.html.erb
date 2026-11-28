@@ -1,0 +1,39 @@
+<% content_for :title, "Import citation CSV" %>
+<div class="form-page">
+  <%= link_to "← SEO tasks", seo_workflows_path(anchor: "workflow-evidence"), class: "back" %>
+  <h1>Import citation CSV</h1>
+  <dl class="facts">
+    <dt>Selected business</dt><dd><%= current_site.name %></dd>
+    <dt>Website</dt><dd><%= current_site.host %></dd>
+    <% if @citation_reading %>
+      <dt>Observation date</dt><dd><%= compact_date(Date.iso8601(@citation_reading.fetch("observed_on"))) %></dd>
+      <% if @citation_reading["comparison_scope"] %>
+        <dt>Comparison scope</dt><dd><%= @citation_reading.fetch("comparison_scope") %></dd>
+      <% end %>
+    <% end %>
+  </dl>
+
+  <% if @citation_reading %>
+    <h2>Directory check preview</h2>
+    <%= render "source_snapshots/citation_directories", records: @citation_reading.fetch("records") %>
+    <%= form_with url: save_citation_csv_seo_workflows_path, data: { turbo: false } do |form| %>
+      <%= hidden_field_tag :preview_token, @preview_token %>
+      <p><%= check_box_tag :confirmed_export, "1", false, required: true %>
+        <%= label_tag :confirmed_export, "I may use this export and confirm it covers the selected business." %></p>
+      <%= form.submit "Save citation audit", class: "button solid" %>
+      <%= link_to "Choose another file", citation_csv_seo_workflows_path, class: "button" %>
+    <% end %>
+  <% else %>
+    <p>Use the selected business name and website on every row. Each listed row needs a distinct listing key within its directory.</p>
+    <p>Required columns <code class="workflow-import-columns"><%= SeoWorkflows::CitationCsvImport::REQUIRED_HEADERS.join(",") %></code></p>
+    <p>Optional columns <code class="workflow-import-columns"><%= SeoWorkflows::CitationCsvImport::OPTIONAL_HEADERS.join(",") %></code></p>
+    <p>Use priority tiers 1–3 and statuses <code>listed</code>, <code>missing</code> or <code>unverified</code>. For listed rows, use <code>true</code>, <code>false</code> or <code>unknown</code> for each match field. Use the same comparison scope for follow-up audits.</p>
+    <%= form_with url: preview_citation_csv_seo_workflows_path, multipart: true, class: "schedule-evidence-form", data: { turbo: false } do |form| %>
+      <%= form.label :observed_on, "Observation date" %>
+      <%= form.date_field :observed_on, required: true, max: Time.current.in_time_zone(current_site.time_zone).to_date %>
+      <%= form.label :citation_export, "Citation CSV (up to 100 rows and 256 KiB)" %>
+      <%= form.file_field :citation_export, accept: ".csv,text/csv", required: true %>
+      <%= form.submit "Preview directory checks", class: "button solid" %>
+    <% end %>
+  <% end %>
+</div>

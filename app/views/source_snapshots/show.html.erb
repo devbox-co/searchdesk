@@ -15,6 +15,9 @@
     <% if @snapshot.metrics["report_key"] %><p>Local Falcon report key · <%= @snapshot.metrics.fetch("report_key") %></p><% end %>
     <% if (saved = @snapshot.metrics["snapshot_id"]) %><%= link_to "View saved grid", source_snapshot_path(saved), class: "button" %><% end %>
     <%= link_to "Return to M1 setup", setup_seo_workflows_path(anchor: "M1") %>
+  <% elsif @business_profile_json %>
+    <%= render "business_profile_json", reading: @snapshot.metrics %>
+    <p><%= link_to "Return to SEO tasks", seo_workflows_path(anchor: "workflow-evidence") %></p>
   <% elsif @profile_monitor %>
     <h2>Business Profile reading</h2>
     <p><%= @snapshot.metrics.fetch("state").humanize %><%= " · Sandbox" if @snapshot.metrics["sandbox"] %></p>
@@ -26,9 +29,76 @@
         <% end %>
       </dl>
     <% end %>
+  <% elsif @review_activity %>
+    <h2>Google review sample</h2>
+    <p><%= @snapshot.metrics.fetch("state").humanize %></p>
+    <% if @snapshot.metrics.key?("reviews_sampled") %>
+      <p>Provider returned <%= @snapshot.metrics["reviews_sampled"] %> of <%= @snapshot.metrics["reviews_reported"] %> reported reviews.</p>
+    <% end %>
+    <% if (weeks = @snapshot.metrics["records"]) %>
+      <ul>
+        <% weeks.each do |week| %>
+          <li><strong>Week ending <%= week.fetch("week_ending") %></strong>
+            · <%= week.fetch("new_reviews") %> sampled reviews
+            · <%= week["complete_coverage"] ? "Complete week" : "Partial sample" %>
+            <p>Average rating <%= week["average_rating"] || "Unavailable" %> ·
+              <%= week.fetch("unanswered_low_rating", 0) %> unanswered low ratings ·
+              <%= week.fetch("new_one_star", 0) %> one-star reviews.</p>
+            <% if (sentiment = week["review_sentiment"]) %>
+              <p><%= sentiment.fetch("written_reviews") %> written reviews analyzed ·
+                <%= sentiment.fetch("positive") %> positive · <%= sentiment.fetch("negative") %> negative ·
+                <%= sentiment.fetch("mixed") %> mixed · <%= sentiment.fetch("unclassified") %> unclassified.</p>
+              <% SeoWorkflows::ReviewSentiment::THEMES.each do |key, (label, _)| %>
+                <% if (counts = sentiment.fetch("themes")[key]) %>
+                  <p><%= label %> · <%= counts.fetch("positive", 0) %> praise · <%= counts.fetch("negative", 0) %> concerns.</p>
+                <% end %>
+              <% end %>
+            <% end %>
+          </li>
+        <% end %>
+      </ul>
+    <% end %>
+  <% elsif @trustpilot_reviews %>
+    <h2>Trustpilot weekly reviews</h2>
+    <p><%= link_to "View the verified Trustpilot profile", @snapshot.metrics.fetch("profile_url"), target: "_blank", rel: "noopener noreferrer" %></p>
+    <div class="lf-table-scroll" role="region" aria-label="Trustpilot weekly review readings" tabindex="0">
+      <table>
+        <thead><tr><th scope="col">Week ending</th><th scope="col">New reviews</th><th scope="col">Average new-review rating</th><th scope="col">Coverage</th></tr></thead>
+        <tbody>
+          <% @snapshot.metrics.fetch("records").each do |week| %>
+            <tr><td><%= week.fetch("week_ending") %></td><td><%= week.fetch("new_reviews") %></td>
+              <td><%= week["average_rating"] || "Unavailable" %></td><td><%= week.fetch("complete_coverage") ? "Complete" : "Partial" %></td></tr>
+          <% end %>
+        </tbody>
+      </table>
+    </div>
+    <p><%= link_to "Preview saved weekly reviews", evidence_preview_seo_workflows_path(template: "M2") %></p>
+  <% elsif @competitor_reviews %>
+    <%= render "competitor_reviews", sample: @snapshot %>
+  <% elsif @ai_cycle %>
+    <h2>Scheduled citation coverage</h2>
+    <p>Collection date <%= @snapshot.observed_on %> (UTC). <%= @snapshot.metrics["status"] == "complete" ? "Collection finished." : "Collection in progress." %></p>
+    <% if @snapshot.metrics["status"] == "complete" %>
+      <ul>
+        <% SeoWorkflows::AiVisibilityCycle.new(@snapshot).rows.each do |row| %>
+          <li>
+            <strong><%= row.fetch("source") %></strong>
+            <p><%= row.fetch("text") %></p>
+            <% unless row.fetch("path") == source_snapshot_path(@snapshot) %>
+              <%= link_to "View current sample", row.fetch("path"), class: "schedule-source-link" %>
+            <% end %>
+            <% if row["baseline_path"] %>
+              <%= link_to "View comparison sample", row.fetch("baseline_path"), class: "schedule-source-link" %>
+            <% end %>
+          </li>
+        <% end %>
+      </ul>
+    <% end %>
+    <%= link_to "Back to M5 setup", setup_seo_workflows_path(anchor: "M5"), class: "button" %>
   <% elsif @ai_sample %>
     <h2>AI response sample</h2>
     <p><%= SeoWorkflows::AiVisibilitySample.status_text(@snapshot) %></p>
+    <p><%= SeoWorkflows::BrandMentions.status_text(@snapshot) %></p>
     <dl class="facts">
       <dt>Model</dt><dd><%= @snapshot.metrics.fetch("model") %></dd>
       <dt>Country</dt><dd><%= @snapshot.metrics.fetch("country") %></dd>
@@ -39,35 +109,17 @@
     </dl>
   <% elsif @page_comparison %>
     <%= render "page_comparison", comparison: @snapshot %>
-  <% elsif @citation_import %>
+  <% elsif @citation_audit %>
     <h2>Directory checks</h2>
-    <ul>
-      <% @snapshot.metrics.fetch("records").each do |record| %>
-        <li>
-          <strong><%= record.fetch("directory") %></strong> · Priority <%= record.fetch("tier") %>
-          <% if record["unverified"] %>
-            <p>Listing presence unverified.</p>
-          <% elsif record.fetch("issues").any? %>
-            <p><%= record.fetch("issues").map(&:humanize).join(", ") %>.</p>
-          <% elsif record["unverified_fields"].blank? %>
-            <p>No issues recorded.</p>
-          <% end %>
-          <% if record["unverified_fields"].present? %>
-            <p>Unverified fields · <%= record.fetch("unverified_fields").join(", ") %></p>
-          <% end %>
-          <% Array(record["listing_urls"]).each_with_index do |url, index| %>
-            <%= link_to "Open source #{index + 1} ↗", url, target: "_blank", rel: "noopener noreferrer" %>
-          <% end %>
-        </li>
-      <% end %>
-    </ul>
+    <%= render "citation_directories", records: @snapshot.metrics.fetch("records") %>
+    <p><%= link_to "Open citation fix checklist", citation_checklist_seo_workflows_path %></p>
   <% elsif @dedicated_lsa %>
     <%= render "dedicated_lsa", sample: @snapshot.metrics %>
   <% else %>
     <h2>Reported metrics</h2><p>These values use the source and scope shown above.</p>
     <% if @snapshot.metrics.empty? %><p>No numerical metrics were provided with this record.</p><% end %>
     <dl class="facts">
-      <% (@data_for_seo_reviews ? @snapshot.metrics.except("task_id") : @snapshot.metrics).each do |label, value| %>
+      <% @snapshot.metrics.each do |label, value| %>
         <dt><%= label.humanize %></dt>
         <dd><% if value.is_a?(Hash) || value.is_a?(Array) %><pre><%= JSON.pretty_generate(value) %></pre><% else %><%= value.nil? ? "Not reported" : value.to_s %><% end %></dd>
       <% end %>

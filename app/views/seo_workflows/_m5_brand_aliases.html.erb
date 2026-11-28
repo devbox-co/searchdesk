@@ -1,0 +1,14 @@
+<div id="m5-brand-mentions">
+  <h3>Brand names to look for</h3>
+  <p id="m5-brand-alias-help">Enter the public business name and any aliases, one per line. Leave blank to pause mention scoring. Searchdesk checks future M5 answers as they arrive and saves the result separately from citations.</p>
+  <%= form_with url: update_m5_brand_aliases_seo_workflows_path, method: :patch do |form| %>
+    <%= hidden_field_tag :site_id, site.id %>
+    <%= hidden_field_tag :site_host, site.host %>
+    <div class="field">
+      <%= form.label :aliases, "Brand names and aliases" %>
+      <%= form.text_area :aliases, value: Array(SeoWorkflows::BrandMentions.aliases(site)).join("\n"),
+        placeholder: site.name, rows: 3, aria: { describedby: "m5-brand-alias-help" } %>
+    </div>
+    <%= form.submit "Save brand aliases", class: "button" %>
+  <% end %>
+</div>

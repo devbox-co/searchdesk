@@ -1,0 +1,139 @@
+<% content_for :title, "Local SEO Brain refresh queue" %>
+<div class="schedule-view">
+  <header class="rank-heading schedule-page-heading">
+    <div>
+      <h1>Local SEO Brain refresh queue</h1>
+      <p class="rank-intro">Review the shared Local SEO Brain sources, claims, and knowledge notes that need attention. Dates use <%= current_site.name %>’s time zone.</p>
+    </div>
+    <%= link_to "Back to SEO tasks", seo_workflows_path, class: "button" %>
+  </header>
+
+  <% if @queue.nil? %>
+    <section class="schedule-section">
+      <p>The refresh queue is unavailable. Try opening it again.</p>
+    </section>
+  <% else %>
+    <p>
+      Checked on <%= time_tag Date.iso8601(@queue.fetch("as_of")) %>
+      <% if (snapshot = @queue["snapshot_as_of"]) %>
+        · Knowledge snapshot <%= time_tag Date.iso8601(snapshot) %>
+      <% end %>
+    </p>
+    <nav aria-label="Refresh queue sections">
+      <%= link_to "Ledger checks", "#ledger-checks" %> ·
+      <%= link_to "Coverage gaps", "#coverage-gaps" %>
+      <% if @queue.key?("overlay") %>
+        · <%= link_to pluralize(@queue.fetch("overlay").size, "note"), "#knowledge-notes" %>
+        · <%= link_to pluralize(@queue.fetch("source").size, "source"), "#sources" %>
+        · <%= link_to pluralize(@queue.fetch("claim").size, "claim"), "#claims" %>
+      <% end %>
+    </nav>
+
+    <section class="schedule-section" id="ledger-checks">
+      <h2>Ledger checks</h2>
+      <% if @queue.fetch("ledger_errors").empty? %>
+        <p>Ledger validation and generated evidence checks passed for the snapshot.</p>
+      <% else %>
+        <p>Review these evidence errors before relying on the freshness queue.</p>
+        <%= render "brain_check_findings", findings: @queue.fetch("ledger_errors") %>
+      <% end %>
+    </section>
+
+    <section class="schedule-section" id="coverage-gaps">
+      <h2>Coverage gaps</h2>
+      <p><%= link_to "Open pinned coverage matrix", @queue.fetch("coverage_reference").fetch("url"), rel: "noreferrer" %></p>
+      <% if @queue.fetch("coverage_errors").empty? %>
+        <p>The coverage matrix matches the pinned evidence files.</p>
+      <% else %>
+        <%= render "brain_check_findings", findings: @queue.fetch("coverage_errors") %>
+      <% end %>
+
+      <% if @queue.fetch("evidence_gaps").any? %>
+        <p>These notes depend on claims that lack usable supporting evidence.</p>
+        <ul>
+          <% @queue.fetch("evidence_gaps").each do |gap| %>
+            <li>
+              <%= link_to gap.fetch("note").fetch("title"), gap.fetch("note").fetch("url"), rel: "noreferrer" %>
+              <ul>
+                <% gap.fetch("claims").each do |claim| %>
+                  <li><%= link_to claim.fetch("title"), claim.fetch("url"), rel: "noreferrer" %></li>
+                <% end %>
+              </ul>
+            </li>
+          <% end %>
+        </ul>
+      <% elsif @queue.key?("overlay") %>
+        <p>No gaps in supporting claims were found.</p>
+      <% end %>
+    </section>
+
+    <% if @queue.key?("overlay") %>
+      <section class="schedule-section" id="knowledge-notes">
+        <h2>Knowledge notes to review</h2>
+        <% if @queue.fetch("overlay").empty? %>
+          <p>No knowledge notes are due for review.</p>
+        <% else %>
+          <ol>
+            <% @queue.fetch("overlay").each do |row| %>
+              <li>
+                <h3><%= link_to row.fetch("note").fetch("title"), row.fetch("note").fetch("url"), rel: "noreferrer" %></h3>
+                <p><strong><%= SeoWorkflows::BrainRefreshQueue::STATES.fetch(row.fetch("state")) %></strong> · Review deadline <%= time_tag Date.iso8601(row.fetch("refresh_due")) %></p>
+                <p><%= row.fetch("reason") %></p>
+                <ul>
+                  <% row.fetch("claims").each do |claim| %>
+                    <li><%= link_to claim.fetch("title"), claim.fetch("url"), rel: "noreferrer" %></li>
+                  <% end %>
+                </ul>
+              </li>
+            <% end %>
+          </ol>
+        <% end %>
+      </section>
+      <% { "source" => "Sources", "claim" => "Claims" }.each do |kind, label| %>
+        <% rows = @queue.fetch(kind) %>
+        <section class="schedule-section" id="<%= label.downcase %>">
+          <h2><%= label %> to review</h2>
+          <% if rows.empty? %>
+            <p>No <%= label.downcase %> are due for review.</p>
+          <% else %>
+            <ol>
+              <% rows.each do |row| %>
+                <li id="<%= "#{kind}-#{row.fetch('id')}" %>">
+                  <h3><%= row.fetch("title") %></h3>
+                  <p><strong><%= SeoWorkflows::BrainRefreshQueue::STATES.fetch(row.fetch("state")) %></strong> · Review deadline <%= time_tag Date.iso8601(row.fetch("refresh_due")) %></p>
+                  <p><%= row.fetch("reason") %></p>
+                  <ul>
+                    <% row.fetch("evidence").each do |reference| %>
+                      <li>
+                        <%= reference.fetch("role") %> ·
+                        <% if reference["url"] %>
+                          <%= link_to reference.fetch("title"), reference["url"], rel: "noreferrer" %>
+                        <% else %>
+                          <%= reference.fetch("title") %> (link unavailable)
+                        <% end %>
+                        <% if reference.fetch("inactive") %>
+                          · Inactive source
+                        <% end %>
+                        <% if reference.fetch("sets_deadline") %>
+                          · Sets review deadline
+                        <% end %>
+                      </li>
+                    <% end %>
+                    <% if row.fetch("evidence").empty? %>
+                      <li>No evidence source is recorded.</li>
+                    <% end %>
+                  </ul>
+                </li>
+              <% end %>
+            </ol>
+          <% end %>
+        </section>
+      <% end %>
+    <% else %>
+      <section class="schedule-section">
+        <h2>Freshness results unavailable</h2>
+        <p>The evidence could not be evaluated for the selected date.</p>
+      </section>
+    <% end %>
+  <% end %>
+</div>

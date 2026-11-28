@@ -372,13 +372,14 @@ class SeoLiveProvidersTest < ActionDispatch::IntegrationTest
           assert_equal 100, body.fetch("limit")
           reviews = (1..4).flat_map do |week|
             4.times.map do |offset|
-              { "date" => "#{Date.new(2026, 5, 31) - week * 7 - offset} 19:42:10 +00:00",
-                "rating" => 4, "owner_reply" => "Private reply" }
+              { "date" => (Date.new(2026, 5, 31) - week * 7 - offset).iso8601,
+                "rating" => 4, "owner_reply" => "Private reply",
+                "text" => ["Friendly staff. Booking was not easy. Private review A", "Communication was slow. Private review B"][offset] }
             end
           end
           reviews.unshift({ "date" => "2026-05-31 12:00:00 +00:00", "rating" => 1,
             "author_name" => "Fixture person", "text" => "Private review", "owner_reply" => nil })
-          [200, { status: "success", data: { reviews: reviews, total_reviews: reviews.size } }]
+          [200, { status: "success", data: { reviews: reviews, summary: { total_reviews: reviews.size } } }]
         end
         stub_provider_http(responder) do
           perform_enqueued_jobs { post run_seo_workflows_path, params: { template: "M2" } }
@@ -394,6 +395,18 @@ class SeoLiveProvidersTest < ActionDispatch::IntegrationTest
         evidence = @site.source_snapshots.sole
         assert_select "a[href=?]", source_snapshot_path(evidence)
         refute_match(/Fixture person|Private review|Private reply/, evidence.metrics.to_json)
+        assert_select "li", text: /Week ending 2026-05-31.*Complete review-week coverage.*1 of 1 sampled reviews.*1 unclassified/
+        assert_select "li", text: /Recurring praise.*Staff and service \(4 reviews\)/
+        assert_select "li", text: /Recurring concerns.*Booking and availability \(4 reviews\).*Communication \(4 reviews\)/
+        assert_select "li", text: /Week ending 2026-05-24.*2 of 4 sampled reviews.*1 mixed.*1 negative/
+        refute_match(/Fixture person|Private review|Private reply/, response.body)
+        get source_snapshot_path(evidence)
+        assert_select "h2", text: "Google review sample"
+        assert_select "li", text: /Week ending 2026-05-24.*2 written reviews analyzed/
+        refute_match(/Fixture person|Private review|Private reply/, response.body)
+        get export_evidence_seo_workflows_path
+        assert_includes response.body, "Recurring praise"
+        refute_match(/Fixture person|Private review|Private reply/, response.body)
       end
     end
   end
@@ -432,6 +445,57 @@ class SeoLiveProvidersTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "E3 verifies provider fixes against the same canonical inputs and sandbox mode" do
+    template = SeoWorkflows::Catalogue.fetch("E3")
+    fixture = ->(status, phone) do
+      { status: "success", data: { details: [
+        { directory: "google", status: status, name_match: true, address_match: true, phone_match: phone }
+      ] } }
+    end
+    open_checklist = lambda do
+      post login_path, params: { session: { email: @user.email, password: "long-provider-test-password" } }
+      get citation_checklist_seo_workflows_path
+      assert_response :success
+    end
+    with_environment(local_data_env("E3").merge("LOCALSEODATA_API_KEY" => "sk_live_fixture")) do
+      travel_to Time.utc(2026, 4, 1, 10)
+      stub_provider_http(->(*) { [200, fixture.call("inconsistent", false)] }) do
+        LocalSeoData::Collection.call(site: @site, template: template, day: Date.new(2026, 3, 31))
+      end
+      baseline = @site.source_snapshots.sole
+      post mark_citation_fix_seo_workflows_path, params: { snapshot_id: baseline.id, directory: "google", issue: "phone_mismatch" }
+      assert_equal 1, CitationFix.count
+
+      travel_to Time.utc(2026, 7, 1, 10)
+      with_environment("LOCALSEODATA_ADDRESS" => "New fixture street, Bath") do
+        stub_provider_http(->(*) { [200, fixture.call("consistent", true)] }) do
+          LocalSeoData::Collection.call(site: @site, template: template, day: Date.new(2026, 6, 30))
+        end
+      end
+      open_checklist.call
+      assert_select "a", text: /Confirming evidence/, count: 0
+
+      travel_to Time.utc(2026, 10, 1, 10)
+      with_environment("LOCALSEODATA_API_KEY" => "sk_test_fixture") do
+        stub_provider_http(->(*) { [200, fixture.call("consistent", true)] }) do
+          LocalSeoData::Collection.call(site: @site, template: template, day: Date.new(2026, 9, 30))
+        end
+      end
+      open_checklist.call
+      assert_select "a", text: /Confirming evidence/, count: 0
+
+      travel_to Time.utc(2027, 1, 1, 10)
+      stub_provider_http(->(*) { [200, fixture.call("consistent", true)] }) do
+        LocalSeoData::Collection.call(site: @site, template: template, day: Date.new(2026, 12, 31))
+      end
+      captured = @site.source_snapshots.order(:observed_on).last
+      open_checklist.call
+      assert_select "a[href=?]", source_snapshot_path(captured, anchor: "directory-google"), text: /Confirming evidence/
+      get source_snapshot_path(captured)
+      assert_select "#directory-google", text: /google.*No issues recorded/
+    end
+  end
+
   test "uncertain paid review collection remains reserved and provides an authenticated receipt" do
     travel_to Time.utc(2026, 6, 1, 10) do
       with_environment(local_data_env("M2")) do
@@ -444,6 +508,79 @@ class SeoLiveProvidersTest < ActionDispatch::IntegrationTest
         get seo_workflow_path(run)
         assert_select "a[href=?]", source_snapshot_path(@site.source_snapshots.sole), text: "View collection receipt"
       end
+    end
+  end
+
+  test "M1 owner thresholds emit once per saved matching comparison and link both grids" do
+    travel_to Time.utc(2026, 6, 1, 9) do
+      @user.update!(email_verified_at: Time.current)
+      @site.create_local_falcon_connection!(place_id: "ChIJfixturePlace", verified_name: @site.name, synced_at: Time.current)
+      foreign = Workspace.create!(name: "Other workspace").sites.create!(name: "Other location",
+        host: @site.host, location: @site.location)
+      route = maps_visibility_alerts_seo_workflows_path
+      get setup_seo_workflows_path
+      assert_select "#M1 form[action=?]", route
+      patch route, params: { site: { m1_solv_drop_threshold: "10", m1_rank_drop_threshold: "2" } }
+      assert_redirected_to setup_seo_workflows_path(anchor: "M1")
+      assert_equal [10, 2], @site.reload.attributes.values_at("m1_solv_drop_threshold", "m1_rank_drop_threshold")
+      assert_nil foreign.reload.m1_solv_drop_threshold
+      patch route, params: { site: { m1_solv_drop_threshold: "invalid", m1_rank_drop_threshold: "0" } }
+      assert_match(/between 0.01 and 100/, flash[:alert])
+      assert_equal [10, 2], @site.reload.attributes.values_at("m1_solv_drop_threshold", "m1_rank_drop_threshold")
+
+      patch notifications_seo_workflows_path, params: { enabled: "1" }
+      patch slack_seo_workflows_path, params: { webhook: "https://hooks.slack.com/services/TFIXTURE/BFIXTURE/syntheticWebhookKey" }
+      baseline = create_falcon_grid("abab00000000001", "2026-05-24", [1, 1, 2, 4], share: 75, rank: 3)
+      current = create_falcon_grid("abab00000000002", "2026-05-29", [2, 5, 3, 7], share: 65, rank: 5)
+      mismatch = create_falcon_grid("abab00000000003", "2026-05-30", [8, 8, 8, 8], share: 0, rank: 8)
+      mismatch.update!(map_grid: mismatch.map_grid.merge("radius" => 2))
+      create_falcon_grid("abab00000000004", "2026-05-31", [8, 8, 8, 8], share: 0, rank: 8, place: "ChIJotherPlace")
+
+      get evidence_preview_seo_workflows_path(template: "M1")
+      assert_response :success
+      assert_empty SeoWorkflowNotification.all
+
+      post schedule_seo_workflows_path, params: { template: "M1", enabled: "1" }
+      schedule = @site.seo_workflow_schedules.find_by!(template_key: "M1")
+      schedule.run_due!
+      event = SeoWorkflowNotification.sole
+      assert_equal "maps_visibility", event.kind
+      assert_equal "#{current.id}:#{baseline.id}", event.comparison_key
+      get seo_workflow_path(event.seo_workflow_run)
+      assert_select "li", text: /fell by 10.0 percentage points.*worsened by 2.0 positions/
+      get seo_workflows_path
+      assert_select "li", text: /Maps visibility dropped/ do
+        assert_select "a[href=?]", source_snapshot_path(current), text: "Current grid"
+        assert_select "a[href=?]", source_snapshot_path(baseline), text: "Previous grid"
+      end
+      assert_includes event.delivery_links, source_snapshot_path(current)
+      assert_includes event.delivery_links, source_snapshot_path(baseline)
+      assert_includes SeoWorkflowMailer.notification(event, @user).body.decoded, source_snapshot_path(baseline)
+      deliveries = []
+      client = Object.new
+      client.define_singleton_method(:deliver!) { |**args| deliveries << args }
+      2.times { event.deliver_slack!(client: client) }
+      assert_includes deliveries.sole.fetch(:path), source_snapshot_path(current)
+      assert_includes deliveries.sole.fetch(:path), source_snapshot_path(baseline)
+
+      assert_no_difference -> { SeoWorkflowNotification.count } do
+        post run_seo_workflows_path, params: { template: "M1" }
+        schedule.run_due!
+      end
+
+      travel 10.minutes
+      late = create_falcon_grid("abab00000000005", "2026-05-31", [8, 5, 5, 8], share: 50, rank: 7)
+      schedule.run_due!
+      schedule.run_due!
+      assert_equal ["#{current.id}:#{baseline.id}", "#{late.id}:#{current.id}"],
+        SeoWorkflowNotification.order(:id).pluck(:comparison_key)
+
+      patch route, params: { site: { m1_solv_drop_threshold: "", m1_rank_drop_threshold: "" } }
+      assert_nil @site.reload.m1_solv_drop_threshold
+      assert_nil @site.m1_rank_drop_threshold
+      @membership.update!(role: "manager")
+      patch route, params: { site: { m1_solv_drop_threshold: "20" } }
+      assert_response :forbidden
     end
   end
 
@@ -694,7 +831,10 @@ class SeoLiveProvidersTest < ActionDispatch::IntegrationTest
         refute_match(/New Fixture Name|changed.example|01225/, snapshot.metrics.to_json)
 
         get seo_workflow_path(run)
-        assert_select "li", text: /Checked 5 of 6.*Business name changed, Phone returned empty, Website changed/
+        assert_select "li", text: /Checked 5 of 6/
+        assert_select "li", text: /Business name changed.*No matching approval/
+        assert_select "li", text: /Phone returned empty.*No matching approval/
+        assert_select "li", text: /Website changed.*No matching approval/
         refute_includes response.body, "Address returned empty"
         refute_includes response.body, "Categories changed"
         assert_select "a[href=?]", source_snapshot_path(snapshot), text: "View source"
@@ -765,7 +905,9 @@ class SeoLiveProvidersTest < ActionDispatch::IntegrationTest
         assert_equal "DataForSEO", snapshot.provider
         refute_includes snapshot.metrics.to_json, "updated.example"
         get seo_workflow_path(run)
-        assert_select "li", text: /Checked 5 of 6.*Website changed, Opening hours changed/
+        assert_select "li", text: /Checked 5 of 6/
+        assert_select "li", text: /Website changed.*No matching approval/
+        assert_select "li", text: /Opening hours changed.*No matching approval/
         refute_includes response.body, "Phone returned empty"
         assert_equal "attention", SeoWorkflowNotification.where(seo_workflow_run: run).sole.kind
         get source_snapshot_path(snapshot)
@@ -800,7 +942,7 @@ class SeoLiveProvidersTest < ActionDispatch::IntegrationTest
     result = { "type" => "google_reviews", "place_id" => place_id, "location_code" => 2826,
       "language_code" => "en", "reviews_count" => 1, "items_count" => 1, "items" => [
         { "type" => "google_reviews_search", "review_id" => "private_review_id", "timestamp" => "2026-06-13 15:00:00 +00:00",
-          "rating" => { "rating_type" => "Max5", "value" => 1 }, "owner_answer" => nil, "review_text" => "Private review wording" }
+          "rating" => { "rating_type" => "Max5", "value" => 1 }, "owner_answer" => nil, "review_text" => "Private review wording. Staff were rude." }
       ] }
     responder = lambda do |host, method, path, body|
       assert_equal "api.dataforseo.com", host
@@ -845,6 +987,8 @@ class SeoLiveProvidersTest < ActionDispatch::IntegrationTest
           refute_match(/private_review_id|Private review wording|#{id}/, snapshot.metrics.to_json)
           get seo_workflow_path(report)
           assert_select "li", text: /DataForSEO · Google reviews.*1 new reviews.*including 1 one-star reviews/
+          assert_select "li", text: /1 of 1 sampled reviews.*1 negative/
+          assert_select "li", text: /Recurring concerns.*No theme met the two-review minimum/
           assert_equal "attention", SeoWorkflowNotification.where(seo_workflow_run: report).sole.kind
         end
         assert_equal 1, @requests.count { |request| request[1] == "POST" }
@@ -889,7 +1033,7 @@ class SeoLiveProvidersTest < ActionDispatch::IntegrationTest
         assert_equal "awaiting_approval", report.status
         get export_evidence_seo_workflows_path
         refute_includes JSON.parse(response.body).fetch("reports").pluck("template"), key
-        patch review_seo_workflow_path(report), params: { decision: "approve" }
+        patch review_seo_workflow_path(report), params: { decision: "approve", revision: report.draft_revision }.compact
         get export_evidence_seo_workflows_path
         exported = JSON.parse(response.body).fetch("reports").find { |entry| entry["template"] == key }.fetch("evidence")
         assert_includes exported.pluck("source_path"), source_snapshot_path(ai)
@@ -962,6 +1106,78 @@ class SeoLiveProvidersTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "R2 compares adjacent months, exposes gaps, and approves the refreshed report with evidence links" do
+    place = "ChIJmonthlyfixture"
+    [Date.new(2026, 5, 28), Date.new(2026, 6, 27)].each_with_index do |day, index|
+      travel_to day.noon do
+        if index.zero?
+          enable_competitor_tracking
+          @site.create_local_falcon_connection!(place_id: place, verified_name: @site.name, synced_at: Time.current)
+        end
+        position = index.zero? ? 3 : 5
+        items = (1..position).map do |rank|
+          host = rank == position ? @site.host : "outside.example"
+          { "type" => "organic", "rank_group" => rank, "rank_absolute" => rank, "url" => "https://#{host}/repair" }
+        end
+        Tracking::RecordResult.call(series: @competitor_series, captured_at: Time.current, items: items)
+        create_falcon_grid("85711234123501#{index}", day, [3, 3, 4, 5], place: place, share: index.zero? ? 60 : 40, rank: 4 + index)
+      end
+    end
+    grids = @site.source_snapshots.order(:observed_on).to_a
+    travel_to Time.utc(2026, 7, 1, 10) do
+      get setup_seo_workflows_path
+      assert_select "#R2 a[href=?]", evidence_preview_seo_workflows_path(template: "R2")
+      post run_seo_workflows_path, params: { template: "R2" }
+      follow_redirect!
+      run = @site.seo_workflow_runs.find_by!(template_key: "R2")
+      old_revision = run.draft_revision
+      assert_select "h2", "Monthly performance at a glance"
+      assert_select "li", text: /1 declined/
+      assert_select "li", text: /60.0% to 40.0%/
+      assert_select "li", text: /Review trends need complete/
+      grids.each { |grid| assert_select "a[href=?]", source_snapshot_path(grid) }
+      assert_select "h2", "Next month’s priorities"
+
+      dates = %w[2026-05-10 2026-05-17 2026-05-24 2026-05-31 2026-06-07 2026-06-14 2026-06-21 2026-06-28]
+      records = dates.each_with_index.map do |end_date, index|
+        { "week_ending" => end_date, "complete_coverage" => true, "new_reviews" => index < 4 ? 2 : 3,
+          "average_rating" => 4.5, "unanswered_low_rating" => index == 7 ? 1 : 0, "new_one_star" => 0 }
+      end
+      receipt = @site.source_snapshots.create!(provider: LocalSeoData::DataForSeoCollection::PROVIDER,
+        external_id: "r2-review-fixture", title: "Weekly review activity", scope: "Fictional Google review weeks", observed_on: Date.new(2026, 7, 1),
+        metrics: { "host" => @site.host, "kind" => "review_activity", "state" => "captured", "scope_digest" => "r2-fixture",
+          "period_on" => "2026-06-28", "records" => records })
+      patch refresh_draft_seo_workflow_path(run)
+      new_revision = run.reload.draft_revision
+      refute_equal old_revision, new_revision
+      follow_redirect!
+      assert_select "strong", "Complete coverage"
+      assert_select "li", text: /averaged 2.0.*3.0/
+      assert_select "a[href=?]", source_snapshot_path(receipt), text: "Open evidence or setup"
+      patch review_seo_workflow_path(run), params: { decision: "approve", revision: old_revision }
+      assert_equal "awaiting_approval", run.reload.status
+      patch review_seo_workflow_path(run), params: { decision: "approve", revision: new_revision }
+      assert_equal "approved", run.reload.status
+      patch refresh_draft_seo_workflow_path(run)
+      assert_equal new_revision, run.reload.draft_revision
+      get export_evidence_seo_workflows_path
+      monthly = JSON.parse(response.body).fetch("reports").find { |entry| entry["template"] == "R2" }.fetch("monthly_performance")
+      assert_equal %w[2026-06-01 2026-06-30 2026-05-01 2026-05-31],
+        monthly.values_at("start", "end", "previous_start", "previous_end")
+      assert_equal [8, 12], %w[previous current].map { |period| monthly.dig("reviews", period, "new_reviews") }
+      assert_equal 3, monthly.fetch("priorities").size
+    end
+
+    travel_to Time.utc(2026, 7, 15, 10) do
+      SiteAudit.create!(site: @site, host: @site.host, status: "complete", trigger_kind: "manual", finished_at: 1.day.ago)
+      assert_no_difference -> { @site.seo_workflow_runs.count } do
+        get evidence_preview_seo_workflows_path(template: "R2")
+      end
+      assert_select "p", text: /2026-07-01 through 2026-07-15.*2026-06-01 through 2026-06-15/
+      assert_select "h2", "Coverage gaps"
+    end
+  end
+
   test "R1 compares the adjacent weeks, refreshes for a late M2 result and exports one action" do
     place = "ChIJweekfixture"
     [Date.new(2026, 5, 31), Date.new(2026, 6, 7)].each_with_index do |day, index|
@@ -1014,6 +1230,11 @@ class SeoLiveProvidersTest < ActionDispatch::IntegrationTest
       assert_select "p", text: /Organic rankings declined overall across 1 comparable/
       assert_select "p", text: /coverage 50%.*improved from 30/m
       assert_select "p", text: /Position 1.*position 2/m
+      get brain_action_plan_seo_workflows_path
+      assert_response :success
+      assert_select "p", text: /Comparable review trends require complete periods/
+      assert_select "p", text: /moved from 30(?:\.0)?% to 50(?:\.0)?% on matching grids/
+      assert_select "section[aria-labelledby=brain-next-action] strong", text: /Check which page ranks/
     end
     travel_to Time.utc(2026, 6, 8, 11) do
       review = @site.source_snapshots.create!(provider: LocalSeoData::DataForSeoCollection::PROVIDER, external_id: "weekly-review-fixture",
@@ -1053,6 +1274,22 @@ class SeoLiveProvidersTest < ActionDispatch::IntegrationTest
 
       other_site.source_snapshots.create!(provider: SeoWorkflows::EvidenceImport::PROVIDER, title: "Foreign export marker",
         external_id: "other-workspace-private", scope: "Fixture", observed_on: Date.current, metrics: { "host" => other_site.host })
+      other_site.seo_workflow_runs.create!(template_key: "R1", site_host: other_site.host, period_on: Date.current,
+        status: "complete", result: report.reload.result)
+      get seo_workflows_path
+      assert_select "#workflow-evidence a[href=?]", brain_action_plan_seo_workflows_path
+      get brain_action_plan_seo_workflows_path
+      assert_response :success
+      assert_includes response.headers.fetch("Cache-Control"), "no-store"
+      assert_select "a[href=?]", seo_workflow_path(report), text: "Open saved R1 report"
+      assert_select "a[href=?]", seo_workflow_path(other_site.seo_workflow_runs.sole), count: 0
+      assert_select "section[aria-labelledby=brain-next-action]" do
+        assert_select "strong", text: /Check the unanswered low-rated Google reviews/, count: 1
+        assert_select "a[href=?]", source_snapshot_path(review)
+      end
+      assert_select "ol > li:first-child h3", text: "Google reviews"
+      assert_select "a[href=?]", download_brain_vault_seo_workflows_path
+
       get download_brain_vault_seo_workflows_path
       assert_response :success
       assert_equal "application/zip", response.media_type
@@ -1064,7 +1301,8 @@ class SeoLiveProvidersTest < ActionDispatch::IntegrationTest
             for name in archive.namelist():
                 if name.endswith((".md", ".json")):
                     print(name)
-                    if "Searchdesk R1 " in name or "/.raw/sources/searchdesk/" in name:
+                    if ("Searchdesk R1 " in name or "/.raw/sources/searchdesk/" in name
+                            or "/wiki/deliverables/" in name):
                         sys.stdout.buffer.write(archive.read(name) + b"\n")
       PYTHON
       assert status.success?, errors
@@ -1072,6 +1310,13 @@ class SeoLiveProvidersTest < ActionDispatch::IntegrationTest
       assert_includes files, "wiki/sources/Searchdesk M1 "
       assert_includes files, "New reviews 3"
       assert_includes files, "Review the unanswered low-rated Google reviews in M2"
+      assert_includes files, "wiki/deliverables/Searchdesk Health Scorecard.md"
+      assert_includes files, "wiki/deliverables/Searchdesk Action Roadmap.md"
+      assert_includes files, "wiki/deliverables/Searchdesk Next Action.md"
+      assert_includes files, "[[Searchdesk Next Action]]"
+      assert_includes files, "## 1. Google reviews"
+      assert_includes files, "Check the unanswered low-rated Google reviews and prepare replies for owner approval."
+      assert_match(%r{\(https?://[^/]+#{Regexp.escape(source_snapshot_path(review))}\)}, files)
       assert_not_includes files, "other-workspace-private"
 
       Tracking::RecordResult.call(series: @competitor_series, captured_at: Time.current,
@@ -1082,28 +1327,378 @@ class SeoLiveProvidersTest < ActionDispatch::IntegrationTest
     end
   end
 
-  test "Brain vault download gives an empty-site hint and requires workspace ownership" do
+  test "Brain vault and draft plan require owner access and handle missing evidence" do
+    get brain_action_plan_seo_workflows_path
+    assert_response :success
+    assert_select "p", text: /No eligible weekly or approved monthly performance report/
+    assert_select ".schedule-pill", text: "Coverage gap", count: 3
+    assert_select "section[aria-labelledby=brain-next-action] strong", text: /Save comparable organic readings/, count: 1
+
     get download_brain_vault_seo_workflows_path
     assert_redirected_to seo_workflows_path(vault: "empty", anchor: "workflow-evidence")
     follow_redirect!
     assert_select "#workflow-evidence[open] a[href=?]", download_brain_vault_seo_workflows_path
-    assert_select "[role=status]", text: /Save an R1 weekly report or M1 Maps grid/
+    assert_select "[role=status]", text: /Save an eligible SEO report or M1 Maps grid/
 
     @membership.update!(role: "viewer")
+    get brain_action_plan_seo_workflows_path
+    assert_response :forbidden
     get download_brain_vault_seo_workflows_path
     assert_response :forbidden
   end
 
+  test "M5 schedules one approved question across four engines and alerts only on a comparable citation drop" do
+    with_environment(m5_environment) do
+      @site.update!(rank_location_verified_at: Time.current, rank_location_name: "Bath,England,United Kingdom",
+        rank_location_code: 123, rank_country_code: "GB")
+      travel_to Time.utc(2026, 7, 20, 10)
+      settings = SeoWorkflows::AiVisibilitySample.monitor_settings(@site)
+      route = approve_ai_visibility_schedule_seo_workflows_path
+      approval = { approved: "1", revision: settings.fetch(:revision) }
+      @membership.update!(role: "viewer")
+      patch route, params: approval
+      assert_response :forbidden
+      @membership.update!(role: "owner")
+
+      assert_no_difference "AiVisibilitySchedule.count" do
+        patch route, params: approval.except(:approved)
+        patch route, params: approval.merge(revision: "stale")
+        with_environment("DATAFORSEO_AI_WEB_ENGINES" => "chatgpt,gemini,perplexity") do
+          patch route, params: approval
+        end
+      end
+      patch route, params: approval
+      follow_redirect!
+      assert_select "#M5", text: /Next collection.*2026-08-01/
+      assert_empty @site.source_snapshots
+
+      travel_to Time.utc(2026, 8, 1, 7, 59)
+      assert_no_difference "SourceSnapshot.count" do
+        SeoAiVisibilityScheduleJob.perform_now
+      end
+
+      travel_to Time.utc(2026, 8, 1, 8)
+      first = collect_m5_cycle(settings.fetch(:prompt))
+      first_run = @site.seo_workflow_runs.find_by!(template_key: "M5", period_on: Date.new(2026, 7, 31))
+      assert_equal 4, first_run.result.count { |row| row["source"].end_with?("Scheduled citations") }
+      assert_equal 0, SeoWorkflowNotification.where(seo_workflow_run: first_run, kind: "ai_citation_drop").count
+
+      travel_to Time.utc(2026, 9, 1, 8)
+      existing_run = @site.seo_workflow_runs.create!(template_key: "M5", period_on: Date.new(2026, 8, 31),
+        site_host: @site.host, status: "complete", result: [{ "source" => "Previously saved report" }])
+      second = collect_m5_cycle(settings.fetch(:prompt), later: true)
+      assert_equal 8, @requests.count
+      assert_equal Date.new(2026, 10, 1), @site.ai_visibility_schedule.reload.next_due_on
+      current = SeoWorkflows::AiVisibilityCycle.new(second).samples.fetch("chatgpt")
+      baseline = SeoWorkflows::AiVisibilityCycle.new(first).samples.fetch("chatgpt")
+      alert_rows = existing_run.reload.result.select { |row| row["citation_drop"] }
+      assert_equal [source_snapshot_path(current), source_snapshot_path(baseline)], alert_rows.sole.values_at("path", "baseline_path")
+      assert_equal 2, existing_run.result.count { |row| row["text"].start_with?("Coverage gap.") }
+      assert_equal 1, SeoWorkflowNotification.where(seo_workflow_run: existing_run, kind: "ai_citation_drop").count
+      get seo_workflows_path
+      assert_select "li", text: /AI citation dropped/
+      get seo_workflow_path(existing_run)
+      assert_select "li", text: /ChatGPT.*Citation dropped/
+      assert_select "li", text: /Google AI Overview.*Coverage gap.*No AI Overview/
+      assert_select "li", text: /Gemini.*Coverage gap.*No usable citation/
+      assert_select "a[href=?]", source_snapshot_path(current)
+      assert_select "a[href=?]", source_snapshot_path(baseline)
+      get source_snapshot_path(second)
+      assert_select "h2", "Scheduled citation coverage"
+      assert_no_difference "SeoWorkflowNotification.count" do
+        assert_no_difference "SourceSnapshot.count" do
+          SeoAiVisibilityScheduleJob.perform_now
+          existing_run.refresh_ai_visibility_report!
+        end
+      end
+
+      foreign = Workspace.create!(name: "Other fixture workspace").sites.create!(name: "Other", host: "other.example", location: "York")
+      foreign_cycle = foreign.source_snapshots.create!(provider: second.provider, external_id: second.external_id,
+        title: second.title, observed_on: second.observed_on, scope: second.scope, metrics: second.metrics.merge("host" => foreign.host))
+      get source_snapshot_path(foreign_cycle)
+      assert_response :not_found
+    end
+  end
+
+  test "M5 shows missed dates and budget gaps and cancels queued use when the owner pauses" do
+    with_environment(m5_environment.merge("DATAFORSEO_DAILY_TASK_LIMIT" => "2")) do
+      @site.update!(rank_location_verified_at: Time.current, rank_location_name: "Bath,England,United Kingdom",
+        rank_location_code: 123, rank_country_code: "GB")
+      travel_to Time.utc(2026, 7, 20, 10)
+      settings = SeoWorkflows::AiVisibilitySample.monitor_settings(@site)
+      patch approve_ai_visibility_schedule_seo_workflows_path, params: { approved: "1", revision: settings.fetch(:revision) }
+
+      travel_to Time.utc(2026, 8, 2, 9)
+      SeoAiVisibilityScheduleJob.perform_now
+      missed = SeoWorkflows::AiVisibilityCycle.scope(@site).find_by!(observed_on: Date.new(2026, 8, 1))
+      assert_equal ["missed"] * 4, missed.metrics.fetch("gaps").values
+      assert_empty missed.metrics.fetch("samples")
+
+      travel_to Time.utc(2026, 9, 1, 9)
+      SeoAiVisibilityScheduleJob.perform_now
+      cycle = SeoWorkflows::AiVisibilityCycle.scope(@site).find_by!(observed_on: Date.new(2026, 9, 1))
+      assert_equal ["budget"] * 2, cycle.metrics.fetch("gaps").values
+      assert_equal 2, cycle.metrics.fetch("samples").count
+      patch pause_ai_visibility_schedule_seo_workflows_path
+      follow_redirect!
+      assert_select "#M5", text: /Monthly monitoring is paused/
+      stub_provider_http(->(*) { flunk("Paused plan attempted a provider request") }) do
+        cycle.metrics.fetch("samples").each_value { |id| SeoAiVisibilitySampleJob.perform_now(id, @user.id) }
+      end
+      SeoAiVisibilityScheduleJob.perform_now
+      report = @site.seo_workflow_runs.find_by!(template_key: "M5", period_on: Date.new(2026, 8, 31))
+      assert_equal 4, report.result.count { |row| row["text"].start_with?("Coverage gap.") }
+      assert_equal 2, report.result.count { |row| row["text"].include?("Cancelled because") }
+      assert_equal 0, SeoWorkflowNotification.where(seo_workflow_run: report, kind: "ai_citation_drop").count
+    end
+  end
+
+  test "E1 approves and publishes exactly the previewed post with ordered photos and its action link" do
+    travel_to Time.utc(2026, 6, 1, 10) do
+      with_environment("GOOGLE_BUSINESS_CLIENT_ID" => "fixture-business-client",
+        "GOOGLE_BUSINESS_CLIENT_SECRET" => "fixture-secret", "SEARCHDESK_GBP_WORKSPACE_ID" => @workspace.id.to_s) do
+        connection = @site.create_business_profile_connection!(site_host: @site.host, account_id: "101", location_id: "202",
+          grant_revision: SecureRandom.uuid, refresh_token: "fixture-refresh")
+        upload("post_brief", "service,approved_detail\nHeating,We check boiler efficiency\n")
+        post run_seo_workflows_path, params: { template: "E1" }
+        follow_redirect!
+        assert_select "h2", "Google Business Profile post preview"
+        assert_select "#post-preview-0 .schedule-draft", "Heating: We check boiler efficiency Learn more on our website."
+        run = @site.seo_workflow_runs.find_by!(template_key: "E1")
+        original = run.draft_revision
+        edit = update_business_profile_post_seo_workflow_path(run)
+        photos = %w[https://assets.heating.example/shop.jpg https://photos.heating.example/team.jpg]
+        action_url = "https://heating.example/book?utm_source=google&utm_medium=organic"
+        fields = { row_index: "0", revision: original, photo_urls: photos.join("\n"),
+          action_type: "BOOK", action_url: action_url }
+
+        @membership.update!(role: "viewer")
+        patch edit, params: fields
+        assert_response :forbidden
+        @membership.update!(role: "owner")
+        ["https://127.0.0.1/private.jpg", "https://name:password@assets.heating.example/a.jpg", "javascript:alert(1)"].each do |bad|
+          patch edit, params: fields.merge(photo_urls: bad)
+          assert_equal original, run.reload.draft_revision
+        end
+        patch edit, params: fields.merge(action_type: "CALL")
+        assert_equal original, run.reload.draft_revision
+        patch edit, params: fields.merge(action_url: "")
+        assert_equal original, run.reload.draft_revision
+
+        patch edit, params: fields
+        assert_redirected_to seo_workflow_path(run, anchor: "post-preview-0")
+        follow_redirect!
+        approved_revision = run.reload.draft_revision
+        refute_equal original, approved_revision
+        assert_select "#post-preview-0 img[referrerpolicy=no-referrer]", count: 2
+        photos.each { |url| assert_select "#post-preview-0 img[src=?]", url }
+        assert_select "#post-preview-0 a[href=?]", action_url, text: "Book"
+        assert_match(/img-src[^;]*https:\/\/assets\.heating\.example[^;]*https:\/\/photos\.heating\.example/,
+          response.headers.fetch("Content-Security-Policy"))
+        assert_select "button", text: "Publish this post to Google", count: 0
+
+        patch edit, params: fields.merge(photo_urls: "")
+        patch review_seo_workflow_path(run), params: { decision: "approve", revision: original }
+        assert_equal "awaiting_approval", run.reload.status
+        assert_equal approved_revision, run.draft_revision
+        patch review_seo_workflow_path(run), params: { decision: "approve", revision: approved_revision }
+        assert_equal "approved", run.reload.status
+        patch edit, params: fields.merge(revision: approved_revision, photo_urls: "")
+        assert_equal approved_revision, run.reload.draft_revision
+
+        contact = { row_index: "0", grant: connection.grant_revision }
+        assert_no_difference "BusinessProfilePublication.count" do
+          post publish_seo_workflow_path(run), params: contact.merge(revision: original)
+        end
+        assert_empty @requests
+        get seo_workflow_path(run)
+        assert_select "button", text: "Publish this post to Google"
+        assert_select "#post-preview-0 a[href=?]", action_url, text: "Book"
+        stub_provider_http(method(:google_response)) do
+          2.times { post publish_seo_workflow_path(run), params: contact.merge(revision: approved_revision) }
+        end
+        submission = @requests.select { |(_, verb, path, _)| verb == "POST" && path.end_with?("/localPosts") }.sole
+        assert_equal({
+          "languageCode" => "en", "topicType" => "STANDARD",
+          "summary" => "Heating: We check boiler efficiency Learn more on our website.",
+          "media" => photos.map { |url| { "mediaFormat" => "PHOTO", "sourceUrl" => url } },
+          "callToAction" => { "actionType" => "BOOK", "url" => action_url }
+        }, submission.fetch(3))
+        assert_equal "published", BusinessProfilePublication.find_by!(seo_workflow_run: run, row_index: 0).status
+      end
+    end
+  end
+
+  test "E2 selects a verified unanswered review and records an exact private approval without writing to Google" do
+    travel_to Time.utc(2026, 6, 1, 10) do
+      with_environment("GOOGLE_BUSINESS_CLIENT_ID" => "fixture-business-client",
+        "GOOGLE_BUSINESS_CLIENT_SECRET" => "fixture-secret", "SEARCHDESK_GBP_WORKSPACE_ID" => @workspace.id.to_s) do
+        connection = @site.create_business_profile_connection!(site_host: @site.host, account_id: "101", location_id: "202",
+          grant_revision: SecureRandom.uuid, refresh_token: "fixture-refresh")
+        reviewer_text = "Fictional review with <em>verbatim</em> feedback"
+        date = "2026-05-30T09:00:00Z"
+        answered = { "reviewId" => "replied", "starRating" => "THREE", "reviewReply" => { "updateTime" => date } }
+        responder = lambda do |host, verb, path, body|
+          flunk("Approval tried to write a live reply") if verb == "PUT"
+          if path.include?("/reviews/selected?")
+            assert_includes path, "fields=reviewId,starRating,updateTime,comment,reviewReply(updateTime)"
+            [200, { "reviewId" => "selected", "starRating" => "FOUR", "updateTime" => date, "comment" => reviewer_text,
+              "reviewer" => { "displayName" => "Unstored review author" } }]
+          elsif path.include?("/reviews/replied?")
+            [200, answered]
+          elsif path.include?("/reviews?")
+            [200, { "reviews" => [{ "reviewId" => "selected", "starRating" => "FOUR", "updateTime" => date }, answered] }]
+          else
+            google_response(host, verb, path, body)
+          end
+        end
+        fields = { review_reference: "selected", grant: connection.grant_revision }
+        stub_provider_http(responder) do
+          get setup_seo_workflows_path
+          assert_select "#E2 button", text: "Choose an unanswered Google review"
+          post inspect_live_business_profile_path
+          assert_select "li", text: /selected.*Unanswered.*Draft reply/
+          assert_select "li", text: /replied.*Replied/ do
+            assert_select "button", text: "Draft reply", count: 0
+          end
+          assert_no_difference "SeoWorkflowRun.count" do
+            post draft_reply_business_profile_path, params: fields.merge(grant: "outdated")
+            post draft_reply_business_profile_path, params: fields.merge(review_reference: "replied")
+          end
+          assert_difference "SeoWorkflowRun.count", 1 do
+            2.times { post draft_reply_business_profile_path, params: fields }
+          end
+          run = @site.seo_workflow_runs.find_by!(template_key: "E2")
+          follow_redirect!
+          assert_select "blockquote", text: reviewer_text
+          assert_select "blockquote em", count: 0
+          refute_includes response.body, "Unstored review author"
+          assert_equal "no-store", response.headers["Cache-Control"]
+          assert_select "button", text: "Approve draft", count: 0
+          assert_equal "", run.result.first.fetch("text")
+          refute_includes run.reload.result.to_json, "Fictional review"
+          assert_equal "selected", run.active_review_binding.fetch("reference")
+          refute_includes run.ciphertext_for(:review_binding), "selected"
+
+          revision = run.draft_revision
+          exact = "Thank you for the feedback.\nPlease contact our team so we can follow up."
+          patch update_review_reply_seo_workflow_path(run), params: { reply_text: "x" * 1501, revision: revision }
+          assert_equal revision, run.reload.draft_revision
+          patch update_review_reply_seo_workflow_path(run), params: { reply_text: exact, revision: revision }
+          follow_redirect!
+          assert_select "h3", text: "Exact reply preview"
+          assert_equal exact, Nokogiri::HTML(response.body).at_css("p.schedule-draft").text
+          patch review_seo_workflow_path(run), params: { decision: "approve", revision: revision }
+          assert_equal "awaiting_approval", run.reload.status
+
+          latest = run.draft_revision
+          @membership.update!(role: "viewer")
+          get seo_workflow_path(run)
+          assert_response :not_found
+          patch update_review_reply_seo_workflow_path(run), params: { reply_text: "Other", revision: latest }
+          assert_response :forbidden
+          @membership.update!(role: "owner")
+
+          date = "2026-05-31T12:00:00Z"
+          patch review_seo_workflow_path(run), params: { decision: "approve", revision: latest }
+          assert_equal "awaiting_approval", run.reload.status
+          date = "2026-05-30T09:00:00Z"
+          patch review_seo_workflow_path(run), params: { decision: "approve", revision: latest }
+          assert_equal "approved", run.reload.status
+          assert_empty BusinessProfilePublication.where(seo_workflow_run: run)
+          assert_equal exact, BusinessProfilePublication.draft(run, 0).fetch(:text)
+          patch update_review_reply_seo_workflow_path(run), params: { reply_text: "Edited after approval", revision: latest }
+          assert_equal exact, run.reload.result.first.fetch("text")
+          get seo_workflow_path(run)
+          assert_select "button", text: "Publish this reply to Google"
+        end
+      end
+    end
+  end
+
+  test "E2 expires retained provider metadata and isolates live selections from weekly imports" do
+    travel_to Time.utc(2026, 6, 1, 10) do
+      upload("review_queue", "review_ref,rating\nlegacy-fixture,5\n")
+      live = @site.seo_workflow_runs.create!(template_key: "E2", site_host: @site.host, period_on: Date.new(2026, 5, 31),
+        run_key: "google-review-fixture", status: "approved", result: [{ "source" => "Business Profile reply", "text" => "Owner wording" }],
+        review_binding: { "reference" => "fixture-ref", "grant" => SecureRandom.uuid, "rating" => 5, "updated_at" => "2026-05-30T10:00:00Z" },
+        created_at: 29.days.ago)
+      post run_seo_workflows_path, params: { template: "E2" }
+      assert_equal 2, @site.seo_workflow_runs.where(template_key: "E2", period_on: Date.new(2026, 5, 31)).count
+      weekly = @site.seo_workflow_runs.find_by!(template_key: "E2", run_key: "")
+      assert_match(/legacy-fixture/, weekly.result.first.fetch("text"))
+      assert_nil BusinessProfilePublication.draft(live, 0)
+      SeoWorkflowNotificationsJob.perform_now
+      assert_empty live.reload.review_binding
+      refute_includes live.run_key, "google-review"
+      assert_equal "Owner wording", live.result.first.fetch("text")
+    end
+  end
+
   private
 
-  def create_falcon_grid(key, date, ranks, place: "ChIJfixturePlace")
+  def m5_environment
+    {
+      "DATAFORSEO_ENABLED" => "true", "DATAFORSEO_LOGIN" => "fixture", "DATAFORSEO_PASSWORD" => "fixture",
+      "DATAFORSEO_AI_SITE_ID" => @site.id.to_s, "DATAFORSEO_AI_SITE_HOST" => @site.host,
+      "DATAFORSEO_AI_WEB_COUNTRY" => "GB", "DATAFORSEO_AI_WEB_PROMPT" => "Which repair companies in Bath offer online bookings?",
+      "DATAFORSEO_AI_WEB_ENGINES" => "google_ai_overviews,chatgpt,gemini,perplexity",
+      "DATAFORSEO_DAILY_TASK_LIMIT" => "5", "DATAFORSEO_31_DAY_TASK_LIMIT" => "12"
+    }
+  end
+
+  def collect_m5_cycle(prompt, later: false)
+    SeoAiVisibilityScheduleJob.perform_now
+    cycle = SeoWorkflows::AiVisibilityCycle.scope(@site).find_by!(observed_on: Time.current.utc.to_date)
+    assert_equal 4, cycle.metrics.fetch("samples").count
+    response_for = lambda do |host, method, path, body|
+      assert_equal ["api.dataforseo.com", "POST"], [host, method]
+      fields = body.sole
+      url = later ? "https://another.example/repair" : "https://heating.example/repair"
+      if path == "/v3/serp/google/organic/live/advanced"
+        assert_equal [prompt, 123, "desktop"], fields.values_at("keyword", "location_code", "device")
+        organic = { "type" => "organic", "url" => url }
+        overview = { "type" => "ai_overview", "page" => 1, "items" => [
+          { "type" => "ai_overview_element", "references" => [{ "url" => url }] }
+        ] }
+        data = fields
+        result = fields.merge("items" => later ? [organic] : [organic, overview],
+          "item_types" => later ? %w[organic] : %w[organic ai_overview])
+      else
+        engine = path.split("/").fetch(3)
+        assert_includes %w[chat_gpt gemini perplexity], engine
+        assert_equal "Market: GB. #{prompt}", fields.fetch("user_prompt")
+        data = fields.merge("se" => engine)
+        annotations = later && engine == "gemini" ? [] : [{ "url" => url, "direct_url" => url }]
+        model = engine == "chat_gpt" ? "gpt-4.1-mini-2025-04-14" : fields.fetch("model_name")
+        # Keep the Perplexity citation positive so only ChatGPT drops.
+        annotations = [{ "url" => "https://heating.example/repair" }] if engine == "perplexity"
+        result = { "model_name" => model, "web_search" => true, "items" => [
+          { "type" => "message", "sections" => [{ "type" => "text", "text" => "Fixture text", "annotations" => annotations }] }
+        ] }
+      end
+      [200, { "status_code" => 20000, "tasks" => [{ "id" => "09041216-1444-0612-0000-7eaf4493f783",
+        "data" => data, "status_code" => 20000, "result" => [result] }] }]
+    end
+    stub_provider_http(response_for) do
+      2.times do
+        cycle.metrics.fetch("samples").each_value { |id| SeoAiVisibilitySampleJob.perform_now(id, @user.id) }
+      end
+    end
+    SeoAiVisibilityScheduleJob.perform_now
+    assert_equal "complete", cycle.reload.metrics["status"]
+    cycle
+  end
+
+
+  def create_falcon_grid(key, date, ranks, place: "ChIJfixturePlace", share: 75, rank: nil)
     points = [[51.1, -1.1], [51.1, -1.0], [51.2, -1.1], [51.2, -1.0]].zip(ranks).map do |(lat, lng), rank|
       { "lat" => lat, "lng" => lng, "rank" => rank }
     end
     @site.source_snapshots.create!(provider: "Local Falcon", external_id: key, title: "Fictional Maps scan",
       observed_on: date, keyword: "heating repair",
       scope: "Existing Google Maps scan for #{@site.host}. Local Falcon grid summary for one place. Dates follow the provider’s report.",
-      metrics: { "place_id" => place, "grid_size" => 2, "radius" => 1, "distance_unit" => "mi", "solv" => 75 },
+      metrics: { "place_id" => place, "grid_size" => 2, "radius" => 1, "distance_unit" => "mi", "solv" => share, "arp" => rank }.compact,
       map_grid: { "report_key" => key, "place_id" => place, "keyword" => "heating repair", "date" => date,
         "grid_size" => 2, "radius" => 1, "unit" => "mi", "points" => points })
   end
@@ -1239,15 +1834,15 @@ class SeoLiveProvidersTest < ActionDispatch::IntegrationTest
       run = @site.seo_workflow_runs.find_by!(template_key: key)
       grant = @site.reload.business_profile_connection.grant_revision
       assert_no_difference "BusinessProfilePublication.count" do
-        post publish_seo_workflow_path(run), params: { row_index: "0", grant: grant }
+        post publish_seo_workflow_path(run), params: { row_index: "0", grant: grant, revision: run.draft_revision }.compact
       end
-      patch review_seo_workflow_path(run), params: { decision: "approve" }
+      patch review_seo_workflow_path(run), params: { decision: "approve", revision: run.draft_revision }.compact
       assert_no_difference "BusinessProfilePublication.count" do
         post publish_seo_workflow_path(run), params: { row_index: "0", grant: "stale" }
       end
       get seo_workflow_path(run)
       assert_select "button", text: /Publish this .* to Google/
-      2.times { post publish_seo_workflow_path(run), params: { row_index: "0", grant: grant } }
+      2.times { post publish_seo_workflow_path(run), params: { row_index: "0", grant: grant, revision: run.draft_revision }.compact }
       assert_equal "published", BusinessProfilePublication.find_by!(seo_workflow_run: run, row_index: 0).status
       if key == "E2"
         post publish_seo_workflow_path(run), params: { row_index: "1", grant: grant }

@@ -1,0 +1,67 @@
+<% content_for :title, "Local SEO Brain scorecard and roadmap" %>
+<div class="schedule-view">
+  <header class="rank-heading schedule-page-heading">
+    <div>
+      <h1>Local SEO Brain scorecard and roadmap</h1>
+      <p class="rank-intro">Draft for <%= current_site.name %> from saved evidence as of <%= time_tag Date.iso8601(@plan.fetch("as_of")) %>.</p>
+    </div>
+    <%= link_to "Back to SEO tasks", seo_workflows_path, class: "button" %>
+  </header>
+
+  <% if (report = @plan["report"]) %>
+    <p><%= link_to report.fetch("label"), report.fetch("path") %> · Period ending <%= time_tag Date.iso8601(@plan.fetch("report_period")) %></p>
+  <% else %>
+    <p>No eligible weekly or approved monthly performance report is saved. The draft shows where more evidence is needed.</p>
+  <% end %>
+
+  <% next_action = @plan.fetch("next_action") %>
+  <section class="schedule-runtime" aria-labelledby="brain-next-action">
+    <div>
+      <h2 id="brain-next-action">Recommended next action</h2>
+      <p><strong><%= next_action.fetch("action") %></strong></p>
+      <p><%= next_action["finding"] || next_action["gap"] %></p>
+      <%= render "brain_plan_links", links: next_action.fetch("links") %>
+    </div>
+  </section>
+
+  <section class="schedule-section">
+    <h2>Health scorecard</h2>
+    <ul class="schedule-list">
+      <% @plan.fetch("checks").each do |check| %>
+        <li class="schedule-row">
+          <div class="schedule-identity">
+            <h3><%= check.fetch("area") %></h3>
+            <% if check.fetch("attention") %>
+              <span class="schedule-pill schedule-pill--warning">Needs attention</span>
+            <% end %>
+            <% if check["gap"] %>
+              <span class="schedule-pill schedule-pill--idle">Coverage gap</span>
+            <% elsif !check.fetch("attention") %>
+              <span class="schedule-pill schedule-pill--good">Comparable evidence</span>
+            <% end %>
+          </div>
+          <div>
+            <% if check["finding"] %><p><%= check["finding"] %></p><% end %>
+            <% if check["gap"] %><p><%= check["gap"] %></p><% end %>
+            <%= render "brain_plan_links", links: check.fetch("links") %>
+          </div>
+        </li>
+      <% end %>
+    </ul>
+  </section>
+
+  <section class="schedule-section">
+    <h2>Prioritised roadmap</h2>
+    <ol>
+      <% @plan.fetch("roadmap").each do |item| %>
+        <li>
+          <h3><%= item.fetch("area") %></h3>
+          <p><%= item.fetch("action") %></p>
+          <%= render "brain_plan_links", links: item.fetch("links") %>
+        </li>
+      <% end %>
+    </ol>
+  </section>
+
+  <p><%= link_to "Download Local SEO Brain vault", download_brain_vault_seo_workflows_path, class: "button", data: { turbo: false } %></p>
+</div>

@@ -9,6 +9,18 @@ module LocalSeoData
     CHECKED = %w[consistent inconsistent unverified not_found].freeze
     UNAVAILABLE = %w[check_failed unsupported defunct covered_by].freeze
 
+    def self.input(name:, address:, phone:, host:)
+      return unless [name, address, phone, host].all? { |value| value.is_a?(String) }
+
+      name, address, phone = [name, address, phone].map(&:strip)
+      return unless (1..160).cover?(name.length) && (1..250).cover?(address.length) &&
+        ![name, address].any? { |value| value.match?(/[<>@[:cntrl:]]/) } &&
+        phone.match?(/\A[+0-9() .-]{7,35}\z/) && phone.count("0-9").between?(7, 15) && Site::HOST_FORMAT.match?(host)
+
+      { business_name: name, address: address, phone: phone, website: "https://#{host}",
+        directories: DIRECTORIES.keys, industry: "none" }
+    end
+
     def self.summarize(data)
       details = data["details"]
       raise Client::Unavailable unless details.is_a?(Array) && details.size <= DIRECTORIES.size &&

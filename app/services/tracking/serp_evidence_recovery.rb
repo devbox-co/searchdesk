@@ -1,12 +1,14 @@
 module Tracking
   module SerpEvidenceRecovery
-    FEATURES = { "P2" => GoogleLocalPack::KEY, "M4" => GoogleLocalServices::KEY }.freeze
+    FEATURES = { "P2" => GoogleLocalPack::KEY, "P2_ADS" => GoogleSearchAds::KEY, "M4" => GoogleLocalServices::KEY }.freeze
 
     def self.available_series(site, feature:, now: Time.current)
       return [] unless FEATURES.key?(feature) && site.tracking_mode == "dataforseo" && DataForSeo.enabled?
       return [] if feature == "M4" && !GooglePlacement.profile_for(site)
 
-      ids = scope(site, feature, now).select("tracking_series.id")
+      candidates = scope(site, feature, now)
+      candidates = candidates.where.not("jsonb_exists(rank_observations.evidence, ?)", GoogleSearchAds::KEY) if feature == "P2_ADS"
+      ids = candidates.select("tracking_series.id")
       TrackingSeries.current.where(id: ids).includes(:keyword).order(:keyword_id, :device).limit(100)
         .select { |series| DataForSeo.series_allowed?(series.id) }
     end
@@ -18,11 +20,14 @@ module Tracking
       return [] unless series
 
       profile = GooglePlacement.profile_for(site) if feature == "M4"
-      period_method = feature == "M4" ? :beginning_of_week : :beginning_of_month
-      scope(site, feature, now).where(tracking_series: { id: series.id }).order("daily_slots.day DESC", id: :desc)
-        .group_by { |observation| observation.day.public_send(period_method) }.values.filter_map do |observations|
-          recover(observations.first, site, FEATURES.fetch(feature), profile)
-        end
+      observations = scope(site, feature, now).where(tracking_series: { id: series.id }).order("daily_slots.day DESC", id: :desc)
+      if feature == "P2_ADS"
+        observations = observations.where.not("jsonb_exists(rank_observations.evidence, ?)", GoogleSearchAds::KEY).limit(8)
+      else
+        period_method = feature == "M4" ? :beginning_of_week : :beginning_of_month
+        observations = observations.group_by { |observation| observation.day.public_send(period_method) }.values.map(&:first)
+      end
+      observations.filter_map { |observation| recover(observation, site, FEATURES.fetch(feature), profile) }
     end
 
     def self.scope(site, feature, now)
@@ -45,7 +50,11 @@ module Tracking
       items = capture.fetch(:items)
       return unless items.is_a?(Array) && items.size <= 500 && items.all?(Hash)
 
-      sample = key == GoogleLocalServices::KEY ? GoogleLocalServices.read(items, profile: profile) : GoogleLocalPack.read(items)
+      sample = case key
+      when GoogleLocalServices::KEY then GoogleLocalServices.read(items, profile: profile)
+      when GoogleSearchAds::KEY then GoogleSearchAds.read(items, capture.fetch(:metadata, {})[GoogleSearchAds::RECEIPT_KEY])
+      else GoogleLocalPack.read(items)
+      end
       return unless sample
 
       observation.with_lock do

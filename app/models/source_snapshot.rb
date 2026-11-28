@@ -24,7 +24,12 @@ class SourceSnapshot < ApplicationRecord
   def self.visible_for(site)
     property = site.search_console_connection&.property.to_s
     visible = site.source_snapshots.where.not(id: linked_gbp_cache.where(updated_at: ..29.days.ago).select(:id))
-    visible.where(<<~SQL.squish, property)
+    visible.where.not(provider: ["Local Falcon prospect grid", SeoWorkflows::ProspectAiVisibility::PROVIDER])
+      .where("NOT (provider = 'Local Falcon scan requests' AND metrics->>'prospect_audit_id' IS NOT NULL)")
+      .where("NOT (provider = 'DataForSEO' AND COALESCE(metrics->>'kind', '') = 'competitor_reviews') OR metrics->>'host' = ?", site.host)
+      .where("NOT (provider = 'SEO task evidence' AND COALESCE(metrics->>'kind', '') IN (?)) OR metrics->>'host' = ?",
+        [SeoWorkflows::TrustpilotReviews::KIND, SeoWorkflows::BusinessProfileJsonImport::KIND], site.host)
+      .where(<<~SQL.squish, property)
       NOT (provider = 'gsc' AND external_id LIKE 'daily-position-%'
         AND COALESCE(metrics->>'source_basis', '') = 'final_api')
       OR metrics->>'property' = ?

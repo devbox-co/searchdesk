@@ -1,0 +1,53 @@
+<% content_for :title, "Competitor Google Search ads" %>
+<div class="schedule-view">
+  <header class="rank-heading schedule-page-heading">
+    <div>
+      <%= link_to "P2 workflow setup", setup_seo_workflows_path(anchor: "P2"), class: "back" %>
+      <h1>Competitor Google Search ads</h1>
+      <% @ads_targets.each do |target| %>
+        <p><strong><%= target.fetch("name") %></strong> · <%= target.fetch("host") %>
+          <% if target["capture_id"] %>
+            · <%= link_to "View saved listing", competitor_capture_seo_workflows_path(capture_id: target.fetch("capture_id"), anchor: "search-ad-target") %>
+          <% end %>
+        </p>
+      <% end %>
+    </div>
+  </header>
+  <section class="schedule-section">
+    <% if workspace_owner? %>
+      <details>
+        <summary>Add a competitor website</summary>
+        <%= form_with url: save_competitor_ads_target_seo_workflows_path, method: :patch do |form| %>
+          <%= hidden_field_tag :site_id, current_site.id %>
+          <div class="field"><%= form.label :name, "Competitor name" %><%= form.text_field :name, maxlength: 120, required: true %></div>
+          <div class="field"><%= form.label :domain, "Verified website domain" %><%= form.text_field :domain, maxlength: 253, required: true %></div>
+          <p><%= check_box_tag :confirmed, "1", false, required: true, id: "confirm-ad-website" %>
+            <%= label_tag "confirm-ad-website", "I verified that the domain belongs to this competitor." %></p>
+          <%= form.submit "Save competitor website", class: "button" %>
+        <% end %>
+      </details>
+      <%= link_to "Choose from saved listings", competitor_reviews_seo_workflows_path, class: "button" %>
+    <% end %>
+    <h2>Recent saved page-one captures</h2>
+    <% if @ad_captures.any? %>
+      <ul>
+        <% @ad_captures.each do |capture| %>
+          <% series = capture.tracking_series %>
+          <li>
+            <%= link_to "#{series.keyword.phrase} · #{series.settings['location']} · #{series.device} · #{compact_date(capture.day)}",
+              competitor_ad_capture_seo_workflows_path(capture_id: capture.id) %>
+            <% @ads_targets.each do |target| %><p><strong><%= target.fetch("name") %></strong> · <%= SeoWorkflows::CompetitorSearchAds.status_text(capture, target) %></p><% end %>
+          </li>
+        <% end %>
+      </ul>
+    <% else %>
+      <p>Coverage gap. There are no saved DataForSEO ranking captures in the last 30 days.</p>
+    <% end %>
+  </section>
+  <% if @ad_recovery_series.present? %>
+    <section class="schedule-section">
+      <%= render "serp_recovery", series: @ad_recovery_series, action_label: "Recover saved Search ads evidence",
+        recovery_path: recover_competitor_ads_seo_workflows_path %>
+    </section>
+  <% end %>
+</div>

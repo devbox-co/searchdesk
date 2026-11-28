@@ -1,0 +1,49 @@
+<% content_for :title, "Local SEO Brain vault needs fixes" %>
+<div class="schedule-view">
+  <header class="rank-heading schedule-page-heading">
+    <div>
+      <h1>Local SEO Brain vault needs fixes</h1>
+      <p class="rank-intro">Searchdesk found <%= pluralize(@validation_total, "issue") %> while checking the vault for <%= current_site.name %>. Fix the listed notes before trying the download again.</p>
+    </div>
+    <%= link_to "Back to SEO tasks", seo_workflows_path(vault: "invalid", anchor: "workflow-evidence"), class: "button" %>
+  </header>
+
+  <section class="schedule-section" aria-labelledby="vault-fixes">
+    <h2 id="vault-fixes">What to fix</h2>
+    <p>Searchdesk generates these notes from a vault template and saved evidence. If you cannot edit the affected source, give the note path and issue to your Searchdesk administrator.</p>
+    <ul class="schedule-list">
+      <% @validation_issues.each do |issue| %>
+        <li class="schedule-row">
+          <div class="schedule-identity"><code><%= issue.fetch("note") %></code></div>
+          <div>
+            <% case issue.fetch("kind")
+               when "metadata" %>
+              <h3>Missing note metadata</h3>
+              <p>Restore the YAML metadata block at the top of this note.</p>
+            <% when "metadata_fields" %>
+              <h3>Missing metadata fields</h3>
+              <p>Add <code><%= issue.fetch("detail") %></code> to the note’s YAML metadata.</p>
+            <% when "wikilink" %>
+              <h3>Broken note link</h3>
+              <p>Correct the link to <code><%= issue.fetch("detail") %></code> or add the missing target to the vault.</p>
+            <% when "markdown_link" %>
+              <h3>Invalid internal link</h3>
+              <p>Replace the relative Markdown link with a working Obsidian wikilink.</p>
+            <% when "incoming" %>
+              <h3>Missing incoming links</h3>
+              <p>Link to these notes from their hub or a related note.</p>
+            <% when "outgoing" %>
+              <h3>Missing outgoing links</h3>
+              <p>Add a working link to a related note or hub in each listed note.</p>
+            <% end %>
+          </div>
+        </li>
+      <% end %>
+    </ul>
+    <% if @validation_total > @validation_issues.size %>
+      <p>Showing the first <%= @validation_issues.size %> issues. Retry after fixing them to see the current list.</p>
+    <% end %>
+  </section>
+
+  <p><%= link_to "Retry vault download", download_brain_vault_seo_workflows_path, class: "button", data: { turbo: false } %></p>
+</div>

@@ -10,6 +10,6 @@ if [ ! -f .env ]; then
    # Link rather than replace to preserve another simultaneous first start.
    ln "$temp_env" .env 2>/dev/null || test -f .env)
 fi
-docker compose build web
+docker compose build web renderer
 docker compose up --no-build --detach --wait
 printf '\nSEO workspace is available at http://localhost:%s\n' "$(docker compose port web 3000 | awk -F: '{print $NF}')"

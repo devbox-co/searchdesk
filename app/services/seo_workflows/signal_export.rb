@@ -12,7 +12,7 @@ module SeoWorkflows
       "competitors" => "Competitor market observations"
     }.freeze
     PROFILE_FIELDS = %w[name category hours website services].freeze
-    ENGINES = %w[google_ai_overviews chatgpt gemini perplexity].freeze
+    ENGINES = %w[google_ai_overviews chatgpt gemini perplexity claude].freeze
     PROSPECT_CHECKS = %w[website business_profile rankings citations reviews].freeze
 
     IDENTITIES = {

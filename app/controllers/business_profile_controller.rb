@@ -72,6 +72,14 @@ class BusinessProfileController < ApplicationController
     redirect_to business_profile_path, alert: error.message
   end
 
+  def draft_reply
+    run = SeoWorkflows::ReviewReply.select!(site: current_site, owner: current_user, reference: params[:review_reference],
+      grant: params[:grant])
+    redirect_to seo_workflow_path(run), status: :see_other
+  rescue SeoWorkflows::ReviewReply::Unavailable => error
+    redirect_to business_profile_path, alert: error.message, status: :see_other
+  end
+
   def destroy
     current_site.business_profile_connection&.destroy!
     session.delete(:business_profile_oauth)

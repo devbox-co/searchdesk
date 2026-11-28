@@ -3,13 +3,17 @@
   <header class="rank-heading schedule-page-heading">
     <div>
       <h1><%= @template.key %> <%= @template.name %></h1>
-      <p class="rank-intro">Current-period preview · <%= current_site.name %> · <%= @start %> to <%= @day %></p>
+      <p class="rank-intro"><%= @template.key == "M2" ? "Saved weekly preview" : "Current-period preview" %> · <%= current_site.name %> · <%= @start %> to <%= @day %></p>
     </div>
     <%= link_to "Workflow setup", setup_seo_workflows_path(anchor: @template.key), class: "button" %>
   </header>
   <% evidence_rows = @rows %>
   <% if (entry = evidence_rows.find { |row| row["weekly_performance"] }) %>
     <%= render "seo_workflows/weekly_performance", weekly: entry.fetch("weekly_performance") %>
+    <% evidence_rows = evidence_rows - [entry] %>
+  <% end %>
+  <% if (entry = evidence_rows.find { |row| row["monthly_performance"] }) %>
+    <%= render "seo_workflows/monthly_performance", report: entry.fetch("monthly_performance") %>
     <% evidence_rows = evidence_rows - [entry] %>
   <% end %>
   <% if (entry = evidence_rows.find { |row| row["quarterly_review"] }) %>
@@ -19,7 +23,11 @@
   <% end %>
   <section class="schedule-section">
     <h2>Saved evidence</h2>
-    <p>This preview uses evidence available so far. The regular report covers the closed period.</p>
+    <% if @template.key == "M2" %>
+      <p>This preview uses saved evidence for the last complete week.</p>
+    <% else %>
+      <p>This preview uses evidence available so far. The regular report covers the closed period.</p>
+    <% end %>
     <% if evidence_rows.empty? %>
       <p>No eligible evidence has been saved for the current period.</p>
     <% else %>
@@ -31,6 +39,9 @@
             <% if row["baseline_path"] %>
               <%= link_to "View comparison sample", row.fetch("baseline_path"), class: "schedule-source-link" %>
             <% end %>
+          <% if row["approval_path"] %>
+            <%= link_to "View approval record", row.fetch("approval_path"), class: "schedule-source-link" %>
+          <% end %>
             <% if row["brief_id"] %>
               <%= link_to "View landing page brief", source_snapshot_path(row.fetch("brief_id")) %>
               <% if row["draft"] %><pre class="schedule-draft"><%= row.fetch("draft") %></pre><% end %>

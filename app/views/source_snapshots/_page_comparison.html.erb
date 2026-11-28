@@ -1,20 +1,56 @@
 <%= link_to "← E4 Workflow setup", setup_seo_workflows_path(anchor: "E4"), class: "back" %>
 <p><%= SeoWorkflows::PageComparison.status_text(comparison) %></p>
+<% if (coverage = SeoWorkflows::PageComparison.render_coverage(comparison)) %>
+  <p><%= coverage %></p>
+<% end %>
+<% labels = { "title" => "Page title", "description" => "Meta description", "h1" => "Main heading (H1)",
+  "main_words" => "Main content words (approximate)", "main_headings" => "Main content H2 and H3 headings",
+  "storefront_markup" => "Matching storefront JSON-LD" } %>
 <% SeoWorkflows::PageComparison::SIDES.each do |key, label| %>
   <% page = comparison.metrics.dig("pages", key) %>
-  <h2><%= label %></h2>
-  <p><%= link_to "Open #{label.downcase} ↗", page&.fetch("url") || comparison.metrics.fetch("urls").fetch(key),
-    target: "_blank", rel: "noopener noreferrer" %></p>
-  <% if page&.fetch("status") == "observed" %>
-    <dl class="facts">
-      <% { "title" => "Page title", "description" => "Meta description", "h1" => "Main heading (H1)" }.each do |field, title| %>
-        <dt><%= title %></dt><dd><%= page.fetch("fields").fetch(field).humanize %></dd>
+  <section aria-label="<%= label %>">
+    <h2><%= label %></h2>
+    <p><%= link_to "Open #{label.downcase} ↗", page&.fetch("url") || comparison.metrics.fetch("urls").fetch(key),
+      target: "_blank", rel: "noopener noreferrer" %></p>
+    <% if page %>
+      <% render_result = page["render"] %>
+      <% rendered = render_result&.fetch("signals", nil) %>
+      <% if page["reason"] %><p>HTTP source · <%= page.fetch("reason") %></p><% end %>
+      <% if render_result&.fetch("status") == "incomplete" %>
+        <p><strong>Render incomplete.</strong> <%= render_result.fetch("issues").filter_map { |issue| SiteAudits::RenderedPage::ISSUES[issue] }.join(" ") %></p>
+      <% elsif render_result.nil? %>
+        <p>This saved comparison covers the HTTP source.</p>
       <% end %>
-      <dt>Main content word count (approximate)</dt><dd><%= page.fetch("main_words", "Unavailable") %></dd>
-      <dt>Main content H2 and H3 count</dt><dd><%= page.fetch("main_headings", "Unavailable") %></dd>
-      <dt>Matching storefront JSON-LD</dt><dd><%= page["storefront_markup"] ? "Found one matching entity" : "No single matching entity found" %></dd>
-    </dl>
-  <% elsif page %>
-    <p><%= page.fetch("reason") %></p>
-  <% end %>
+      <% if page["fields"] || rendered %>
+        <div class="evidence-table-scroll">
+          <table class="page-comparison-table">
+            <thead>
+              <tr><th scope="col">Signal</th><th scope="col">HTTP source</th>
+                <% if rendered %><th scope="col">After JavaScript</th><th scope="col">Change</th><% end %>
+              </tr>
+            </thead>
+            <tbody>
+              <% labels.each do |field, name| %>
+                <tr>
+                  <th scope="row"><%= name %></th>
+                  <% [page, rendered].compact.each do |sample| %>
+                    <% value = sample.fetch("fields", {}).fetch(field) { sample[field] } %>
+                    <td><%= case value
+                      when true then "Found one matching entity"
+                      when false then "No single matching entity found"
+                      when String then value.humanize
+                      else value || "Unavailable"
+                    end %></td>
+                  <% end %>
+                  <% if rendered %>
+                    <td><%= render_result.fetch("changed_fields").include?(field) ? "Changed" : "—" %></td>
+                  <% end %>
+                </tr>
+              <% end %>
+            </tbody>
+          </table>
+        </div>
+      <% end %>
+    <% end %>
+  </section>
 <% end %>

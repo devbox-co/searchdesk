@@ -12,6 +12,24 @@
     <%= link_to LocalFalcon::ScanCollection.status_text(guide.maps_request), source_snapshot_path(guide.maps_request) %>.</p>
 <% end %>
 <% if workspace_owner? %>
+  <%= render "recurring_maps_scan", guide: guide, schedule: current_site.local_falcon_scan_schedule %>
+  <details>
+    <summary>Maps visibility alerts</summary>
+    <p>Set either threshold to alert on matching saved grids. Leave a field blank to turn off that check.
+      Use Run now to check the last closed week, or enable the M1 schedule to check it automatically.</p>
+    <%= form_with model: current_site, url: maps_visibility_alerts_seo_workflows_path, method: :patch,
+      class: "schedule-evidence-form" do |form| %>
+      <div class="field">
+        <%= form.label :m1_solv_drop_threshold, "Share of local voice drop (percentage points)" %>
+        <%= form.number_field :m1_solv_drop_threshold, min: 0.01, max: 100, step: 0.01, placeholder: "10" %>
+      </div>
+      <div class="field">
+        <%= form.label :m1_rank_drop_threshold, "Average rank worsening (positions)" %>
+        <%= form.number_field :m1_rank_drop_threshold, min: 0.01, max: 100, step: 0.01, placeholder: "2" %>
+      </div>
+      <%= form.submit "Save Maps alert thresholds", class: "button" %>
+    <% end %>
+  </details>
   <% if guide.maps_revision && guide.maps_keywords.any? %>
     <details>
       <summary>Request a live Local Falcon scan</summary>

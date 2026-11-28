@@ -1,0 +1,59 @@
+<section class="schedule-section">
+  <h2>Google Business Profile post preview</h2>
+  <% if connection&.connected? %>
+    <p>Target · Google account <%= connection.account_id %> · location <%= connection.location_id %> · <%= current_site.host %></p>
+  <% end %>
+  <ol class="workflow-post-list" role="list">
+    <% run.result.each_with_index do |post, index| %>
+      <% photo_urls = post.fetch("photo_urls", []) %>
+      <% action = post.fetch("call_to_action", {}) %>
+      <li class="workflow-post" id="post-preview-<%= index %>">
+        <p class="schedule-draft"><%= post.fetch("text") %></p>
+        <% if photo_urls.any? %>
+          <ul class="workflow-post-photos">
+            <% photo_urls.each_with_index do |url, number| %>
+              <li>
+                <%= image_tag url, alt: "Post photo #{number + 1}", loading: "lazy", referrerpolicy: "no-referrer" %>
+                <%= link_to url, url, rel: "noreferrer", class: "schedule-source-link" %>
+              </li>
+            <% end %>
+          </ul>
+        <% end %>
+        <% if action.present? %>
+          <p><%= link_to SeoWorkflows::BusinessProfilePost::ACTIONS.fetch(action.fetch("type")), action.fetch("url"),
+            rel: "noreferrer", class: "button" %></p>
+          <p class="workflow-post-destination"><%= action.fetch("url") %></p>
+        <% end %>
+        <p><%= link_to "View source brief", post.fetch("path"), class: "schedule-source-link" %></p>
+        <% if run.effective_status == "awaiting_approval" %>
+          <details>
+            <summary>Add or edit photos and button</summary>
+            <%= form_with url: update_business_profile_post_seo_workflow_path(run), method: :patch, namespace: "post_#{index}",
+              data: { turbo: false }, class: "workflow-post-form" do |form| %>
+              <%= form.hidden_field :row_index, value: index %>
+              <%= form.hidden_field :revision, value: run.draft_revision %>
+              <%= form.label :photo_urls, "Public photo URLs" %>
+              <%= form.text_area :photo_urls, value: photo_urls.join("\n"), rows: 3,
+                maxlength: SeoWorkflows::BusinessProfilePost::MAX_PHOTOS * (SeoWorkflows::BusinessProfilePost::MAX_URL_LENGTH + 1),
+                aria: { describedby: "post-photos-#{index}" } %>
+              <small id="post-photos-<%= index %>">Up to three direct HTTPS image links, one per line. Use publicly accessible photos you have permission to publish.</small>
+              <%= form.label :action_type, "Call-to-action button" %>
+              <%= form.select :action_type, SeoWorkflows::BusinessProfilePost::ACTIONS.map { |type, label| [label, type] },
+                { selected: action["type"], include_blank: "No button" } %>
+              <%= form.label :action_url, "Button destination" %>
+              <%= form.url_field :action_url, value: action["url"], maxlength: SeoWorkflows::BusinessProfilePost::MAX_URL_LENGTH %>
+              <%= form.submit "Save and update preview", class: "button" %>
+            <% end %>
+          </details>
+        <% elsif (publication = publications[index]) %>
+          <p><%= publication.status.humanize %></p>
+          <% if publication.status == "uncertain" %><p>Check the listing in Google before making another change.</p><% end %>
+        <% elsif run.status == "approved" && connection&.connected? && BusinessProfilePublication.draft(run, index) %>
+          <%= button_to "Publish this post to Google", publish_seo_workflow_path(run),
+            params: { row_index: index, grant: connection.grant_revision, revision: run.draft_revision },
+            form: { data: { turbo: false } }, class: "button" %>
+        <% end %>
+      </li>
+    <% end %>
+  </ol>
+</section>

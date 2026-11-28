@@ -1,0 +1,36 @@
+<section class="schedule-section">
+  <h2>Google review and reply</h2>
+  <article class="workflow-post">
+    <% if context %>
+      <p><strong>Selected Google review</strong> · <%= context.fetch("rating") %> out of 5 · Unanswered</p>
+      <% if context.fetch("comment").present? %>
+        <blockquote class="schedule-draft"><%= context.fetch("comment") %></blockquote>
+      <% else %>
+        <p>Rating only.</p>
+      <% end %>
+    <% elsif context_error %>
+      <p><%= context_error %></p>
+    <% end %>
+
+    <% reply = run.result.first.fetch("text") %>
+    <% if reply.present? %>
+      <h3>Exact reply preview</h3>
+      <p class="schedule-draft"><%= reply %></p>
+    <% end %>
+
+    <% if context && run.effective_status == "awaiting_approval" %>
+      <%= form_with url: update_review_reply_seo_workflow_path(run), method: :patch, class: "workflow-post-form" do |form| %>
+        <%= form.hidden_field :revision, value: run.draft_revision %>
+        <%= form.label :reply_text, "Your public reply" %>
+        <%= form.text_area :reply_text, value: reply, rows: 5, required: true, maxlength: SeoWorkflows::ReviewReply::MAX_LENGTH %>
+        <%= form.submit "Save reply preview", class: "button" %>
+      <% end %>
+    <% elsif publication %>
+      <p><%= publication.status.humanize %></p>
+      <% if publication.status == "uncertain" %><p>Check the review on Google before making another change.</p><% end %>
+    <% elsif context && run.status == "approved" && connection&.connected? %>
+      <%= button_to "Publish this reply to Google", publish_seo_workflow_path(run),
+        params: { row_index: 0, grant: connection.grant_revision, revision: run.draft_revision }, class: "button" %>
+    <% end %>
+  </article>
+</section>

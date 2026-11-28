@@ -100,6 +100,14 @@ class SeoWorkflowExtensionsTest < ActionDispatch::IntegrationTest
       assert_equal seo_workflow_path(reports.fetch(@site)), location.fetch("report_path")
       assert_no_match(/External location/, response.body)
 
+      get download_brain_vault_seo_workflows_path
+      note = brain_vault_notes.fetch("Searchdesk R3 2026-05-31.md")
+      assert_includes note, "Location reports · 3 of 4"
+      assert_includes note, "Monthly report missing"
+      assert_includes note, "Unanswered low-rated reviews · 3 locations"
+      assert_includes note, "New reviews 10"
+      refute_includes note, "External location"
+
       # A report that arrives after the schedule can close the same rollup's coverage gap.
       SiteAudit.create!(site: missing, host: missing.host, status: "complete", trigger_kind: "manual", finished_at: 1.day.ago)
       SeoWorkflowRun.generate!(site: missing, template: SeoWorkflows::Catalogue.fetch("R2"), day: finish)
@@ -113,6 +121,10 @@ class SeoWorkflowExtensionsTest < ActionDispatch::IntegrationTest
       assert_select "h3", text: "Location-specific issues"
       get export_evidence_seo_workflows_path
       refute_includes response.body, "second.example"
+      get download_brain_vault_seo_workflows_path
+      note = brain_vault_notes.fetch("Searchdesk R3 2026-05-31.md")
+      refute_includes note, "second.example"
+      refute_includes note, seo_workflow_path(reports.fetch(second))
       post open_rollup_location_seo_workflows_path, params: { rollup_id: rollup.id, report_id: reports.fetch(second).id }
       assert_response :not_found
       post open_rollup_location_seo_workflows_path, params: { rollup_id: rollup.id, report_id: reports.fetch(foreign).id }
@@ -173,7 +185,7 @@ class SeoWorkflowExtensionsTest < ActionDispatch::IntegrationTest
       run = @site.seo_workflow_runs.sole
       post preview_delivery_seo_workflow_path(run), params: { recipient: "client@example.test" }
       assert_response :conflict
-      patch review_seo_workflow_path(run), params: { decision: "approve" }
+      patch review_seo_workflow_path(run), params: { decision: "approve", revision: run.draft_revision }
       post preview_delivery_seo_workflow_path(run), params: { recipient: "client@example.test" }
       follow_redirect!
       assert_select "strong", text: "client@example.test"
@@ -218,6 +230,29 @@ class SeoWorkflowExtensionsTest < ActionDispatch::IntegrationTest
       assert_equal @site.host, bundle.fetch("site_host")
       assert_equal %w[E3 R4], bundle.fetch("reports").map { |report| report.fetch("template") }.sort
       refute_includes response.body, "private-source"
+
+      run_task("R2")
+      monthly = @site.seo_workflow_runs.find_by!(template_key: "R2")
+      get download_brain_vault_seo_workflows_path
+      notes = brain_vault_notes
+      refute notes.key?("Searchdesk R2 2026-06-30.md")
+      quarterly = notes.fetch("Searchdesk R4 2026-06-30.md")
+      assert_includes quarterly, "90-day period"
+      assert_includes quarterly, "Next-quarter priorities"
+      assert_includes quarterly, "/seo_workflows/setup#M5"
+      refute_includes quarterly, "private-source"
+
+      patch review_seo_workflow_path(monthly), params: { decision: "approve", revision: monthly.draft_revision }
+      get brain_action_plan_seo_workflows_path
+      assert_response :success
+      assert_select "a[href=?]", seo_workflow_path(monthly), text: "Open saved R2 report"
+      get download_brain_vault_seo_workflows_path
+      monthly_note = brain_vault_notes.fetch("Searchdesk R2 2026-06-30.md")
+      assert_includes monthly_note, "Searchdesk status · approved"
+      assert_includes monthly_note, "Month-over-month performance"
+      assert_includes monthly_note, "Next month’s priorities"
+      assert_includes monthly_note, "Website crawl"
+      assert_includes monthly_note, "/site_audit?run="
       @membership.update!(role: "viewer")
       get export_evidence_seo_workflows_path
       assert_response :forbidden
@@ -225,6 +260,21 @@ class SeoWorkflowExtensionsTest < ActionDispatch::IntegrationTest
   end
 
   private
+
+  def brain_vault_notes
+    assert_response :success
+    assert_equal "application/zip", response.media_type
+    output, error, status = Open3.capture3("python3", "-c", <<~'PYTHON', stdin_data: response.body, binmode: true)
+      import io, json, sys
+      from pathlib import PurePosixPath
+      from zipfile import ZipFile
+      with ZipFile(io.BytesIO(sys.stdin.buffer.read())) as vault:
+          print(json.dumps({PurePosixPath(name).name: vault.read(name).decode()
+                            for name in vault.namelist() if "/wiki/reports/Searchdesk " in name}))
+    PYTHON
+    assert status.success?, error
+    JSON.parse(output)
+  end
 
   def rollup_review_fixture(site, finish)
     prior = [5, 12, 19, 26].map { |day| Date.new(2026, 4, day) }.drop(1)

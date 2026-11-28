@@ -8,20 +8,24 @@ module LocalSeoData
     def self.summary(data, place_id:, site:)
       raise Client::Unavailable unless data["matched"] == true && data["place_id"] == place_id
 
-      key = Rails.application.key_generator.generate_key("Searchdesk M3 #{site.id} #{site.host}", 32)
       fields = LABELS.keys.filter_map do |field|
         next unless data.key?(field)
 
-        value = normalize(field, data[field])
-        next if value.nil?
-
-        # An explicit null or blank value can be compared with an earlier value.
-        # An omitted field instead means the provider did not measure it.
-        [field, { "present" => value.present?, "digest" => OpenSSL::HMAC.hexdigest("SHA256", key, value.to_json) }]
+        # An omitted field means the provider did not measure it.
+        value = fingerprint(site, field, data[field])
+        [field, value] if value
       end.to_h
       raise Client::Unavailable if fields.empty?
 
       { "fields" => fields }
+    end
+
+    def self.fingerprint(site, field, raw)
+      value = normalize(field, raw)
+      return if value.nil?
+
+      key = Rails.application.key_generator.generate_key("Searchdesk M3 #{site.id} #{site.host}", 32)
+      { "present" => value.present?, "digest" => OpenSSL::HMAC.hexdigest("SHA256", key, value.to_json) }
     end
 
     def self.normalize(field, value)

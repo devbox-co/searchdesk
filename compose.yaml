@@ -42,12 +42,32 @@ services:
       interval: 6s
       timeout: 4s
       retries: 20
+  renderer:
+    build: ./deploy/page-renderer
+    image: searchdesk-page-renderer:local
+    restart: unless-stopped
+    network_mode: none
+    init: true
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    pids_limit: 128
+    mem_limit: 768m
+    tmpfs: ["/tmp:rw,noexec,nosuid,nodev,size=128m"]
+    volumes: [render_socket:/render]
+    healthcheck:
+      test: ["CMD", "test", "-S", "/render/browser.sock"]
+      interval: 3s
+      timeout: 2s
+      retries: 10
   jobs:
     <<: *app
     command: ["bin/jobs"]
-    volumes: [mail:/app/tmp/mail]
+    volumes: [mail:/app/tmp/mail, "render_socket:/render:ro"]
     depends_on:
       prepare: {condition: service_completed_successfully}
+      renderer: {condition: service_healthy}
 volumes:
   pg19_data:
+  render_socket:
   mail:

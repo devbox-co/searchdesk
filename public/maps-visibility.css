@@ -60,3 +60,6 @@
   .lf-geography { width:100%; max-width:32rem; }
   .lf-picker .button,.lf-picker select,.lf-views .lf-mode+label { min-height:2.75rem; }
 }
+
+.prospect-pin-grid { max-width:32rem; margin-bottom:.75rem; }
+.prospect-pin-grid figure { margin:0; }

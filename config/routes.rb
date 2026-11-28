@@ -31,29 +31,63 @@ Rails.application.routes.draw do
   resources :source_snapshots, only: %i[index show] do
     get :geogrid, on: :member
   end
-  resources :prospect_audits, only: %i[index new create show]
+  resources :prospect_audits, only: %i[index new create show] do
+    post :check_citations, on: :member
+    post :preview_maps, on: :member
+    post :request_maps, on: :member
+    post :preview_ai_visibility, on: :member
+    post :request_ai_visibility, on: :member
+  end
   resources :project_tasks, only: %i[index show update]
   resources :seo_workflows, only: [:index, :show] do
     get "competitor_capture/:capture_id", action: :competitor_capture, on: :collection, as: :competitor_capture
+    get :competitor_reviews, on: :collection
+    get :competitor_ads, on: :collection
+    get "competitor_ad_capture/:capture_id", action: :competitor_ad_capture, on: :collection, as: :competitor_ad_capture
+    patch :save_competitor_ads_target, on: :collection
+    post :recover_competitor_ads, on: :collection
+    post "competitor_capture/:capture_id/reviews/preview", action: :preview_competitor_reviews, on: :collection, as: :preview_competitor_reviews
+    post "competitor_capture/:capture_id/reviews", action: :request_competitor_reviews, on: :collection, as: :request_competitor_reviews
     get :setup, on: :collection
+    get :citation_checklist, on: :collection
+    post :mark_citation_fix, on: :collection
     get :evidence_preview, on: :collection
+    get "profile_edits/:approval_id", action: :profile_edit, on: :collection, as: :profile_edit
+    post :approve_profile_edit, on: :collection
     post :recover_competitor_evidence, on: :collection
     post :recover_local_services_evidence, on: :collection
     get "local_services_capture/:capture_id", action: :local_services_capture, on: :collection, as: :local_services_capture
     post :sample_ai_visibility, on: :collection
+    patch :update_m5_brand_aliases, on: :collection
+    patch :approve_ai_visibility_schedule, on: :collection
+    patch :pause_ai_visibility_schedule, on: :collection
     post :compare_landing_pages, on: :collection
+    patch :recurring_maps_scan, on: :collection
+    patch :pause_recurring_maps_scan, on: :collection
+    patch :maps_visibility_alerts, on: :collection
     post :request_maps_scan, on: :collection
     post :import_maps_grid, on: :collection
     post :run, on: :collection
     post :schedule, on: :collection
     post :import_evidence, on: :collection
+    get :business_profile_json, on: :collection
+    post :preview_business_profile_json, on: :collection
+    post :save_business_profile_json, on: :collection
+    get :citation_csv, on: :collection
+    post :preview_citation_csv, on: :collection
+    post :save_citation_csv, on: :collection
     get :export_evidence, on: :collection
     get :download_brain_vault, on: :collection
+    get :download_brain_demo_vault, on: :collection
+    get :brain_action_plan, on: :collection
+    get :brain_refresh_queue, on: :collection
     patch :notifications, on: :collection
     patch :slack, on: :collection
     patch :rollup, on: :collection
     post :open_rollup_location, on: :collection
     patch :review, on: :member
+    patch :update_business_profile_post, on: :member
+    patch :update_review_reply, on: :member
     patch :refresh_draft, on: :member
     post :publish, on: :member
     patch :record_delivery, on: :member
@@ -99,6 +133,7 @@ Rails.application.routes.draw do
   resource :business_profile, only: %i[show update destroy], controller: "business_profile" do
     post :authorize
     get :callback
+    post :draft_reply
     post :inspect_live
   end
   resource :analytics, only: %i[show update destroy], controller: "analytics" do

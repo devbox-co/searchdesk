@@ -1,0 +1,20 @@
+<% content_for :title, "Approved Business Profile edit" %>
+<div class="schedule-view">
+  <header class="rank-heading schedule-page-heading">
+    <div>
+      <h1>Approved Business Profile edit</h1>
+      <p class="rank-intro"><%= LocalSeoData::BusinessProfile::LABELS.fetch(@approval.field) %> · <%= @approval.site_host %></p>
+    </div>
+    <%= link_to "Return to M3 setup", setup_seo_workflows_path(anchor: "M3"), class: "button" %>
+  </header>
+  <section class="schedule-section">
+    <h2>Approval record</h2>
+    <dl class="facts">
+      <dt>Approved by</dt><dd>Workspace owner</dd>
+      <dt>Recorded at</dt><dd><%= schedule_timestamp(@approval.approved_at) %></dd>
+      <dt>Provider</dt><dd><%= @approval.provider %></dd>
+      <dt>Baseline</dt><dd><%= link_to "View verified reading", source_snapshot_path(@approval.baseline) %></dd>
+    </dl>
+    <p>Searchdesk compares the expected field fingerprint to later readings. The approval leaves the listing unchanged.</p>
+  </section>
+</div>

@@ -1,0 +1,60 @@
+<section class="schedule-section" id="directory-checks">
+  <h2>Directory citation checks</h2>
+  <% case audit.citation_status %>
+  <% when "off" %>
+    <% approval = Tracking::ProspectSearch.approval(current_site) %>
+    <p>Use the prospect’s public address and phone for <strong><%= audit.business_name %></strong>.
+      <% if approval %>
+        Searchdesk samples Google results for directory candidates in <%= approval.fetch("location") %> and checks public listed details when available.
+      <% else %>
+        Searchdesk checks up to <%= LocalSeoData::Citations::DIRECTORIES.size %> directories using the same rules as E3.
+      <% end %>
+    </p>
+    <%= form_with url: check_citations_prospect_audit_path(audit), class: "schedule-evidence-form" do |form| %>
+      <% if approval %>
+        <%= form.hidden_field :citation_provider, value: "dataforseo" %>
+        <%= form.hidden_field :dataforseo_revision, value: approval.fetch("revision") %>
+      <% end %>
+      <%= form.label :public_address, "Public business address" %>
+      <%= form.text_field :public_address, required: true, maxlength: 250 %>
+      <%= form.label :public_phone, "Public business phone" %>
+      <%= form.telephone_field :public_phone, required: true, maxlength: 35 %>
+      <p><%= form.check_box :approved, required: true, include_hidden: false %>
+        <%= form.label :approved, approval ? "I approve one billable DataForSEO search for this directory check." :
+          "I approve up to 38 Local SEO Data credits for this directory check." %></p>
+      <%= form.submit "Check prospect directories", class: "button" %>
+    <% end %>
+  <% when "queued", "submitting" %>
+    <p><%= audit.citation_status == "queued" ? "Queued for the worker." : "Checking directories. Refresh to see the result." %></p>
+  <% when "complete" %>
+    <% if audit.citation_provider == "dataforseo" %>
+      <%= render "dataforseo_citations", report: audit.citation_report %>
+    <% else %>
+    <% report = audit.citation_report %>
+    <% records = report.fetch("records") %>
+    <% findings = records.select { |row| row.fetch("issues").any? }.sort_by do |row|
+      [SeoWorkflows::CitationChecklist.priority(row.fetch("issues"), row.fetch("tier")), row.fetch("tier"), row.fetch("directory")]
+    end %>
+    <% if report["sandbox"] %><p>Local SEO Data sandbox results.</p><% end %>
+    <p><%= records.size %> directory results · <%= report.fetch("directories_unavailable") %> unavailable ·
+      <%= records.count { |record| !record["comparable"] } %> unverified.</p>
+    <% if findings.any? %>
+      <h3>Directory findings</h3>
+      <ul>
+        <% findings.each do |row| %>
+          <% priority = SeoWorkflows::CitationChecklist.priority(row.fetch("issues"), row.fetch("tier")) %>
+          <li><strong><%= SeoWorkflows::CitationChecklist::PRIORITIES.fetch(priority) %> · <%= row.fetch("directory").humanize %></strong>
+            · <%= row.fetch("issues").map(&:humanize).join(", ") %>.
+            <% unless row["comparable"] %> Some fields could not be verified.<% end %></li>
+        <% end %>
+      </ul>
+    <% else %>
+      <p><%= records.any? { |record| record["comparable"] } ? "No issues were found in the checked directory results." : "No conclusive directory results were available." %></p>
+    <% end %>
+    <% end %>
+  <% when "unconfirmed" %>
+    <p>Searchdesk could not confirm the directory results. The submission remains reserved.</p>
+  <% else %>
+    <p>The directory check stopped before submission. Review the current site connection and owner access.</p>
+  <% end %>
+</section>

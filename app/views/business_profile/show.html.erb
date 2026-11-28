@@ -14,7 +14,7 @@
       <%= form.submit "Verify location", class: "button" %>
     <% end %>
     <% if @connection.connected? %>
-      <%= button_to "Read live profile and reviews", inspect_live_business_profile_path, class: "button" %>
+      <%= button_to "Read live profile and reviews", inspect_live_business_profile_path, form: { data: { turbo: false } }, class: "button" %>
     <% end %>
     <%= button_to "Disconnect Business Profile", business_profile_path, method: :delete, class: "button" %>
   <% end %>
@@ -24,10 +24,17 @@
     <p><strong><%= @profile["title"] %></strong> · <%= @profile["websiteUri"] %></p>
     <p><%= @profile.dig("categories", "primaryCategory", "displayName") %></p>
     <h2>Recent reviews</h2>
-    <p>Up to 50 updated reviews. Use the reference and rating of an unanswered review in an authorised reply draft.</p>
+    <p>Showing up to 50 recently updated reviews. Choose an unanswered review to write a reply.</p>
     <ul>
       <% @reviews.each do |review| %>
-        <li><%= review.fetch("reference") %> · <%= review.fetch("rating") %> out of 5 · <%= review["answered"] ? "Replied" : "Unanswered" %></li>
+        <li>
+          <%= review.fetch("reference") %> · <%= review.fetch("rating") %> out of 5 · <%= review["answered"] ? "Replied" : "Unanswered" %>
+          <% if review["updated_at"].present? %> · <time datetime="<%= review.fetch("updated_at") %>"><%= review.fetch("updated_at").to_s.first(10) %></time><% end %>
+          <% unless review["answered"] %>
+            <%= button_to "Draft reply", draft_reply_business_profile_path,
+              params: { review_reference: review.fetch("reference"), grant: @connection.grant_revision }, class: "button" %>
+          <% end %>
+        </li>
       <% end %>
     </ul>
   <% end %>

@@ -5,6 +5,9 @@ default: &default
   seo_workflow_schedules:
     class: SeoWorkflowScheduleJob
     schedule: every 15 minutes
+  m5_scheduled_ai_visibility:
+    class: SeoAiVisibilityScheduleJob
+    schedule: every 15 minutes
   prospect_audit_recovery:
     class: ProspectAuditRecoveryJob
     schedule: every 10 minutes
@@ -28,6 +31,9 @@ default: &default
     schedule: every 15 minutes
   analytics_daily:
     class: AnalyticsSyncJob
+    schedule: every 15 minutes
+  local_falcon_recurring_scans:
+    class: LocalFalconRecurringScanJob
     schedule: every 15 minutes
   local_falcon_daily:
     class: LocalFalconSyncJob

@@ -62,7 +62,11 @@
       <ul>
         <% @notifications.each do |event| %>
           <li><%= link_to event.seo_workflow_run.template.name, seo_workflow_path(event.seo_workflow_run) %>
-            · <%= event.label %> · <%= schedule_timestamp(event.created_at) %></li>
+            · <%= event.label %> · <%= schedule_timestamp(event.created_at) %>
+            <% event.comparison_grids.each do |label, id| %>
+              · <%= link_to label, source_snapshot_path(id) %>
+            <% end %>
+          </li>
         <% end %>
       </ul>
     <% else %>
@@ -81,15 +85,30 @@
         rollup_seo_workflows_path, method: :patch,
         params: { enabled: current_site.seo_workflow_rollup_enabled? ? "0" : "1" }, class: "button") %>
     </section>
-    <details id="workflow-evidence" class="schedule-section" <%= "open" if @evidence_kind || params[:vault] == "empty" %>>
+    <details id="workflow-evidence" class="schedule-section" <%= "open" if @evidence_kind || params[:vault].in?(%w[empty invalid]) %>>
       <summary>Import or export evidence</summary>
+      <p><%= link_to "Open Local SEO Brain scorecard and roadmap", brain_action_plan_seo_workflows_path %></p>
+      <p><%= link_to "Open Local SEO Brain refresh queue", brain_refresh_queue_seo_workflows_path %></p>
       <p><%= link_to "Download Local SEO Brain vault", download_brain_vault_seo_workflows_path, data: { turbo: false } %></p>
-      <p>Unzip the download and open the folder as a vault in Obsidian. It contains notes from your saved R1 reports and M1 Maps grids.</p>
+      <p>Unzip the download and open the folder as a vault in Obsidian. It contains notes from your saved weekly and multi-location reports, approved monthly and quarterly reports, Maps grids, saved weekly reviews, Business Profile changes, citation audits, and dated notes for supported evidence receipts.</p>
+      <p><%= link_to "Download demo vault", download_brain_demo_vault_seo_workflows_path, class: "button", data: { turbo: false } %></p>
+      <p>Explore fictional reports, a scorecard and evidence notes for Harbour Bikes.</p>
       <p><%= link_to "Download raw evidence (JSON)", export_evidence_seo_workflows_path %></p>
+      <p><%= link_to "Import Business Profile JSON", business_profile_json_seo_workflows_path %></p>
+      <p><%= link_to "Import citation CSV", citation_csv_seo_workflows_path %></p>
       <p>Upload an authorised export for this site. Searchdesk stores a file fingerprint and the fields used by the task. Review names and text are discarded.</p>
+      <% trustpilot = @evidence_kind == SeoWorkflows::TrustpilotReviews::KIND %>
+      <% unless trustpilot %>
+        <p><%= link_to "Import Trustpilot weekly reviews", seo_workflows_path(evidence: SeoWorkflows::TrustpilotReviews::KIND, anchor: "workflow-evidence") %></p>
+      <% end %>
       <%= form_with url: import_evidence_seo_workflows_path, multipart: true, class: "schedule-evidence-form" do |form| %>
-        <%= form.label :kind, "Evidence type" %>
-        <%= form.select :kind, SeoWorkflows::EvidenceImport::KINDS.invert.to_a, selected: @evidence_kind %>
+        <% if trustpilot %>
+          <h3>Trustpilot weekly review activity</h3>
+          <%= hidden_field_tag :kind, @evidence_kind %>
+        <% else %>
+          <%= form.label :kind, "Evidence type" %>
+          <%= form.select :kind, SeoWorkflows::EvidenceImport::KINDS.except(SeoWorkflows::TrustpilotReviews::KIND).invert.to_a, selected: @evidence_kind %>
+        <% end %>
         <% if (headers = SeoWorkflows::SetupGuide::IMPORT_HEADERS[@evidence_kind]) %>
           <p>CSV headers <code class="workflow-import-columns"><%= headers %></code></p>
         <% end %>
@@ -99,6 +118,11 @@
         <% end %>
         <% if @evidence_kind == "citation_audit" %>
           <p>Add the optional <code>listing_url</code> column to link to each public directory page. Use <code>unknown</code> for hidden fields and <code>unverified</code> when you could not confirm whether a listing exists.</p>
+        <% end %>
+        <% if trustpilot %>
+          <p>Summarise your authorised export into one row per completed Monday–Sunday week, including its public Trustpilot profile URL. Use <code>complete</code> only when the export covers the full week. Otherwise use <code>partial</code>. Enter the average of reviews from that week, or leave it blank if unavailable.</p>
+          <p><%= check_box_tag :confirmed_profile, "1", false, required: true %>
+            <%= label_tag :confirmed_profile, "I may use this export and verified that the Trustpilot profile belongs to the selected website." %></p>
         <% end %>
         <%= form.label :observed_on, "Observation date" %>
         <%= form.date_field :observed_on, required: true %>

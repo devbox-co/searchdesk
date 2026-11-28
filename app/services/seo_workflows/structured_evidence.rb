@@ -15,7 +15,16 @@ module SeoWorkflows
       else
         rows.group_by { |row| directory(row) }.map { |host, listings| citation(host, listings) }
       end
-      { "records" => records }
+      summary = { "records" => records }
+      return summary unless kind == "citation_audit"
+
+      scopes = rows.map { |row| row["comparison_scope"].to_s.strip }.uniq
+      unless scopes.one? && (scopes.first.empty? || scopes.first.match?(/\A[a-z0-9][a-z0-9_-]{0,39}\z/))
+        invalid!("Use the same comparison scope on all rows, or leave it blank.")
+      end
+
+      summary["comparison_scope"] = scopes.first if scopes.first.present?
+      summary
     end
 
     def self.review_week(row, observed_on)

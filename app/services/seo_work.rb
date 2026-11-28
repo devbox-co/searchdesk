@@ -110,7 +110,8 @@ class SeoWork
   end
 
   def workflow_runs
-    @site.seo_workflow_runs.where(site_host: @site.host)
+    scope = @site.seo_workflow_runs.where(site_host: @site.host)
+    @owner ? scope : scope.where(run_key: "")
   end
 
   def report_item(run)

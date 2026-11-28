@@ -18,12 +18,14 @@ module SiteAudits
       Process.clock_gettime(Process::CLOCK_MONOTONIC)
     end
 
-    def fetch(uri, robots: false)
+    def fetch(uri, robots: false, asset: nil)
       raise Stop, "Reached the request limit for this crawl." if @requests >= @request_limit
       # Leave enough time for the complete bounded network request.
-      raise Stop, "Reached the time limit for this crawl." if clock + @delay + 12 > @deadline
+      raise Stop, "Reached the time limit for this crawl." if clock + @delay + (asset ? 4 : 12) > @deadline
       @sleeper.call(@delay) unless @requests.zero?
       @requests += 1
+      return @fetcher.get(uri, robots: false, asset: asset) if asset
+
       @fetcher.get(uri, robots: robots)
     end
 

@@ -11,14 +11,19 @@ module SeoWorkflows
       "citations" => "Citation export",
       "reviews" => "Review export",
       "geogrid" => "Geogrid export",
+      TrustpilotReviews::KIND => TrustpilotReviews::LABEL,
       LandingPageBrief::KIND => "Landing page brief"
     }.merge(SignalExport::TYPES, StructuredEvidence::TYPES).freeze
     MAX_BYTES = 256.kilobytes
     MAX_ROWS = 2_000
 
-    def self.call(site:, kind:, observed_on:, upload:)
+    def self.call(site:, kind:, observed_on:, upload:, confirmed_profile: false)
       raise InvalidExport, "Choose an evidence type and a CSV or JSON export." unless KINDS.key?(kind) &&
         upload.is_a?(ActionDispatch::Http::UploadedFile)
+
+      if kind == TrustpilotReviews::KIND && !confirmed_profile
+        raise InvalidExport, "Confirm that you may use the export and that the Trustpilot profile belongs to the selected site."
+      end
 
       day = Date.iso8601(observed_on.to_s)
       raise InvalidExport, "The observation date must be on or before today." if day > Time.current.in_time_zone(site.time_zone).to_date
@@ -49,6 +54,8 @@ module SeoWorkflows
       values = case @kind
       when LandingPageBrief::KIND
         LandingPageBrief.summarize(site, rows)
+      when TrustpilotReviews::KIND
+        TrustpilotReviews.summarize(site, rows, observed_on)
       when "reviews"
         summarize_reviews(rows)
       when "geogrid"
@@ -80,6 +87,12 @@ module SeoWorkflows
         [data, data.flat_map(&:keys).uniq.size]
       else
         csv = CSV.parse(@content, headers: true, header_converters: ->(name) { name.to_s.strip.downcase })
+        if @kind == TrustpilotReviews::KIND && csv.headers.sort != TrustpilotReviews::HEADERS.sort
+          raise InvalidExport, "Use the five Trustpilot weekly columns shown in the import form."
+        end
+        if @kind == CitationCsvImport::KIND && csv.headers.intersect?(CitationCsvImport::IDENTITY_HEADERS)
+          raise InvalidExport, "Use Import citation CSV to preview an audit with business identity columns."
+        end
         [csv.map(&:to_h), csv.headers.size]
       end
       raise InvalidExport, "Use an export with 1 to 2,000 data rows." unless (1..MAX_ROWS).cover?(rows.size)

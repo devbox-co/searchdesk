@@ -1,6 +1,6 @@
 <h3>Compare competitor pages</h3>
 <% if workspace_owner? %>
-  <p>Choose two public HTTPS pages for the same service. Up to three comparisons can be requested per site per day.</p>
+  <p>Choose two public HTTPS pages for the same service. Compare their HTTP source with an isolated browser capture after JavaScript runs. Up to three comparisons are available per site per day.</p>
   <%= form_with url: compare_landing_pages_seo_workflows_path do |form| %>
     <div class="field">
       <%= form.label :own_page_url, "Your page URL" %>
@@ -17,7 +17,7 @@
   <h3>Recent page comparisons</h3>
   <ul>
     <% samples.each do |sample| %>
-      <li><%= link_to "Open comparison", source_snapshot_path(sample) %> · <%= sample.observed_on %> · <%= SeoWorkflows::PageComparison.status_text(sample) %></li>
+      <li><%= link_to "Open comparison", source_snapshot_path(sample) %> · <%= sample.observed_on %> · <%= SeoWorkflows::PageComparison.status_text(sample) %> <%= SeoWorkflows::PageComparison.render_coverage(sample) %></li>
     <% end %>
   </ul>
 <% end %>

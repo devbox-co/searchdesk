@@ -1,0 +1,5 @@
+business_name,business_website,directory,listing_key,status,tier,name_match,address_match,phone_match,listing_url,comparison_scope
+Harbour Bikes,https://www.harbour-bikes.example,shops.example,old,listed,1,true,true,false,https://shops.example/harbour-old,local-directories
+Harbour Bikes,harbour-bikes.example,shops.example,new,listed,1,true,true,true,https://shops.example/harbour-new,local-directories
+Harbour Bikes,harbour-bikes.example,town.example,,missing,2,,,,,local-directories
+Harbour Bikes,harbour-bikes.example,cycle.example,,unverified,3,,,,,local-directories

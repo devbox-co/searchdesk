@@ -5,6 +5,8 @@ class SeoWorkflowNotification < ApplicationRecord
   MESSAGES = {
     "complete" => "Result ready",
     "attention" => "SEO result needs attention",
+    "ai_citation_drop" => "AI citation dropped",
+    "maps_visibility" => "Maps visibility dropped",
     "awaiting_approval" => "Review requested",
     "reminder" => "Review reminder",
     "expired" => "Draft expired",
@@ -12,9 +14,9 @@ class SeoWorkflowNotification < ApplicationRecord
     "published" => "Google publication recorded"
   }.freeze
 
-  def self.record!(run:, kind:)
+  def self.record!(run:, kind:, comparison_key: "")
     recipient_id = run.site.seo_workflow_email_owner_id
-    create_or_find_by!(seo_workflow_run: run, kind: kind) do |notification|
+    create_or_find_by!(seo_workflow_run: run, kind: kind, comparison_key: comparison_key) do |notification|
       notification.recipient_id = recipient_id
       notification.email_status = "pending" if recipient_id
       if run.site.seo_slack_revision
@@ -25,6 +27,19 @@ class SeoWorkflowNotification < ApplicationRecord
   end
 
   def label = MESSAGES.fetch(kind)
+
+  def comparison_grids
+    return [] unless kind == "maps_visibility" && /\A[1-9]\d*:[1-9]\d*\z/.match?(comparison_key)
+
+    ["Current grid", "Previous grid"].zip(comparison_key.split(":"))
+  end
+
+  def delivery_links
+    routes = Rails.application.routes.url_helpers
+    options = Rails.application.config.action_mailer.default_url_options
+    report = routes.seo_workflow_url(seo_workflow_run_id, **options)
+    [report, *comparison_grids.map { |label, id| "#{label} · #{routes.source_snapshot_url(id, **options)}" }].join("\n")
+  end
 
   def deliver_email!(now: Time.current)
     user = with_lock do
@@ -58,9 +73,7 @@ class SeoWorkflowNotification < ApplicationRecord
     end
     return unless webhook
 
-    path = Rails.application.routes.url_helpers.seo_workflow_url(seo_workflow_run_id,
-      **Rails.application.config.action_mailer.default_url_options)
-    client.deliver!(webhook: webhook, label: label, path: path)
+    client.deliver!(webhook: webhook, label: label, path: delivery_links)
     update!(slack_status: "sent")
   rescue StandardError => error
     raise unless slack_status == "sending"

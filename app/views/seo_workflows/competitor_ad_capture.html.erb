@@ -1,0 +1,32 @@
+<% content_for :title, "Google Search ads capture" %>
+<% series = @capture.tracking_series %>
+<div class="schedule-view">
+  <header class="rank-heading schedule-page-heading">
+    <div>
+      <%= link_to "Competitor Google Search ads", competitor_ads_seo_workflows_path, class: "back" %>
+      <h1>Google Search ads capture</h1>
+      <p class="rank-intro"><%= series.keyword.phrase %> · <%= series.settings["location"] %> · <%= series.device %> · <%= @capture.day %></p>
+    </div>
+  </header>
+  <section class="schedule-section">
+    <h2>DataForSEO page-one results</h2>
+    <% @ads_targets.each do |target| %><p><strong><%= target.fetch("name") %></strong> · <%= SeoWorkflows::CompetitorSearchAds.status_text(@capture, target) %></p><% end %>
+    <% if @ad_sample.empty? %>
+      <p>No saved Search ad data for this capture.</p>
+    <% else %>
+      <% if @ad_sample["coverage"] == "partial" %><p>Partial coverage. Some Search ad rows or page details could not be verified.</p><% end %>
+      <% if @ad_sample.fetch("ads").any? %>
+        <ul>
+          <% @ad_sample.fetch("ads").each do |ad| %>
+            <li><%= ad.fetch("host") %> · Result position <%= ad.fetch("position") %></li>
+          <% end %>
+        </ul>
+      <% elsif @ad_sample["coverage"] == "complete" %>
+        <p>DataForSEO returned no Search ad rows on page one.</p>
+      <% end %>
+    <% end %>
+    <% if @capture.evidence.key?(Tracking::GoogleLocalPack::KEY) %>
+      <%= link_to "View the local pack from this capture", competitor_capture_seo_workflows_path(capture_id: @capture.id) %>
+    <% end %>
+  </section>
+</div>

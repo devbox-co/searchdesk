@@ -1,0 +1,23 @@
+<details <%= "open" if params[:profile_edit] == "1" %>>
+  <summary>Approve an expected profile edit</summary>
+  <% if baseline %>
+    <p>Record the expected value before making the edit in Google. Searchdesk saves a fingerprint for matching.
+      <%= link_to "View verified baseline", source_snapshot_path(baseline) %> · <%= baseline.provider %> · <%= baseline.observed_on %></p>
+    <%= form_with scope: :profile_edit, url: approve_profile_edit_seo_workflows_path, class: "schedule-evidence-form" do |form| %>
+      <%= form.hidden_field :baseline_id, value: baseline.id %>
+      <div class="field">
+        <%= form.label :field, "Profile field" %>
+        <%= form.select :field, LocalSeoData::BusinessProfile::LABELS.slice(*baseline.metrics.fetch("fields").keys).map { |key, label| [label, key] } %>
+      </div>
+      <div class="field">
+        <%= form.label :expected_value, "Exact expected value" %>
+        <%= form.text_area :expected_value, rows: 3, maxlength: 12000, "aria-describedby": "profile-edit-format" %>
+        <p id="profile-edit-format">Enter one category per line. For opening hours, use a JSON object with the weekday keys and hour ranges as reported by the provider.</p>
+      </div>
+      <label><%= form.check_box :clear %> Clear this field</label>
+      <%= form.submit "Record approved profile edit", class: "button" %>
+    <% end %>
+  <% else %>
+    <p>Collect a verified M3 reading first. An approval uses a reading captured in the last 30 days.</p>
+  <% end %>
+</details>

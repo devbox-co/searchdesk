@@ -8,6 +8,7 @@ module Tracking
     class ScopeError < StandardError; end
     HOST = "api.dataforseo.com"
     PREFIX = "/v3/serp/google/organic"
+    AI_SAMPLE_OUTPUT_TOKENS = 200
     MAX_BYTES = 4 * 1024 * 1024
     PREMIUM_OPERATOR = /(?:allinanchor|allintext|allintitle|allinurl|cache|define|filetype|id|inanchor|info|intext|intitle|inurl|link|site):/i
 
@@ -53,8 +54,8 @@ module Tracking
 
     REVIEWS_PATH = "/v3/business_data/google/reviews"
 
-    def submit_reviews(place_id:, location_code:, depth:, tag:)
-      payload = review_request(place_id, location_code, depth, tag)
+    def submit_reviews(place_id: nil, cid: nil, location_code:, depth:, tag:)
+      payload = review_request(place_id, cid, location_code, depth, tag)
       task = request(:post, "#{REVIEWS_PATH}/task_post", [payload]).fetch("tasks").sole
       unless task["status_code"] == 20100
         raise Unavailable, "Provider did not accept the review task"
@@ -65,15 +66,15 @@ module Tracking
       raise Unavailable, "Provider submission could not be confirmed"
     end
 
-    def poll_reviews(id:, place_id:, location_code:, depth:, tag:)
+    def poll_reviews(id:, place_id: nil, cid: nil, location_code:, depth:, tag:)
       task = request(:get, "#{REVIEWS_PATH}/task_get/#{validate_id(id)}").fetch("tasks").sole
       raise Unavailable, "Unexpected review task ID" unless task["id"] == id
       return if [20100, 40601, 40602].include?(task["status_code"])
 
-      payload = review_request(place_id, location_code, depth, tag).except(:priority).stringify_keys
+      payload = review_request(place_id, cid, location_code, depth, tag).except(:priority).stringify_keys
       result = task.fetch("result").sole if task["status_code"] == 20000
       unless result && task.fetch("data").slice(*payload.keys) == payload &&
-          result["place_id"] == place_id && result["type"] == "google_reviews" &&
+          (cid ? result["cid"] == cid : result["place_id"] == place_id) && result["type"] == "google_reviews" &&
           result["location_code"] == location_code && result["language_code"] == "en"
         raise Rejected, "Provider did not return the requested review profile"
       end
@@ -97,6 +98,28 @@ module Tracking
       end
     end
 
+    def prospect_serp(keyword:, location_code:)
+      unless ProspectSearch.plain_query?(keyword)
+        raise Unavailable, "Search terms for this workflow must be plain text."
+      end
+
+      input = { keyword: keyword, location_code: location_code, language_code: "en", device: "desktop", os: "windows",
+        depth: 10, max_crawl_pages: 1, load_async_ai_overview: false }
+      task = request(:post, "#{PREFIX}/live/advanced", [input], read_timeout: 45).fetch("tasks").sole
+      result = task.fetch("result").sole
+      scope = input.slice(:keyword, :location_code, :language_code, :device, :os).stringify_keys
+      items = result["items"]
+      unless task["status_code"] == 20000 && task.fetch("data").slice(*scope.keys) == scope &&
+          result.slice("keyword", "location_code", "language_code") == scope.slice("keyword", "location_code", "language_code") &&
+          items.is_a?(Array) && items.size <= 500 && items.all?(Hash)
+        raise Unavailable, "Provider response did not match the requested search."
+      end
+
+      items
+    rescue KeyError, TypeError, NoMethodError, ActiveSupport::EnumerableCoreExt::SoleItemExpectedError
+      raise Unavailable, "Provider returned incomplete prospect evidence."
+    end
+
     def google_overview(keyword:, location_code:)
       if URI::DEFAULT_PARSER.unescape(keyword).scrub.match?(PREMIUM_OPERATOR)
         raise Unavailable, "This search operator is outside the approved Google sample budget"
@@ -118,20 +141,28 @@ module Tracking
       raise Unavailable, "Provider returned incomplete Google search evidence"
     end
 
+    def self.ai_model_matches?(engine, expected, observed)
+      observed == expected || (engine == "chatgpt" &&
+        observed.to_s.match?(/\A#{Regexp.escape(expected)}-\d{4}-\d{2}-\d{2}\z/))
+    end
+
+    def self.ai_prompt(country:, prompt:)
+      "Market: #{country}. #{prompt}"
+    end
+
     def llm_response(engine:, model:, country:, prompt:)
-      provider_engine = { "gemini" => "gemini", "perplexity" => "perplexity", "chatgpt" => "chat_gpt" }.fetch(engine)
-      payload = { model_name: model, user_prompt: "Market: #{country}. #{prompt}", max_output_tokens: 200 }
+      provider_engine = { "gemini" => "gemini", "perplexity" => "perplexity", "chatgpt" => "chat_gpt", "claude" => "claude" }.fetch(engine)
+      payload = { model_name: model, user_prompt: self.class.ai_prompt(country: country, prompt: prompt), max_output_tokens: AI_SAMPLE_OUTPUT_TOKENS }
       payload[:web_search] = true unless engine == "perplexity"
       payload[:web_search_country_iso_code] = country unless engine == "gemini"
-      payload[:force_web_search] = true if engine == "chatgpt"
+      payload[:force_web_search] = true if engine.in?(%w[chatgpt claude])
 
-      timeout = engine == "chatgpt" ? 125 : 20
+      timeout = engine.in?(%w[chatgpt claude]) ? 125 : 20
       task = request(:post, "/v3/ai_optimization/#{provider_engine}/llm_responses/live", [payload], read_timeout: timeout)
         .fetch("tasks").sole
       result = task.fetch("result").sole
       returned_model = result["model_name"]
-      same_model = returned_model == model || (engine == "chatgpt" &&
-        returned_model.to_s.match?(/\A#{Regexp.escape(model)}-\d{4}-\d{2}-\d{2}\z/))
+      same_model = self.class.ai_model_matches?(engine, model, returned_model)
       unless task["status_code"] == 20000 && task.dig("data", "se") == provider_engine &&
           task.dig("data", "user_prompt") == payload[:user_prompt] &&
           (engine == "gemini" || task.dig("data", "web_search_country_iso_code") == country) &&
@@ -186,16 +217,23 @@ module Tracking
       stamp = result.fetch("datetime")
       raise ScopeError, "Provider capture time lacks an offset" unless stamp.match?(/(?:Z|[+-]\d\d:\d\d)\z/i)
       { captured_at: Time.parse(stamp), items: result.fetch("items"), reference: id,
-        metadata: { "source_label" => "DataForSEO Google organic", "result_domain" => result["se_domain"] } }
+        metadata: { "source_label" => "DataForSEO Google organic", "result_domain" => result["se_domain"],
+          GoogleSearchAds::RECEIPT_KEY => result.slice("pages_count", "items_count", "item_types") } }
     rescue IndexError, KeyError, TypeError, ArgumentError
       raise ScopeError, "Provider returned incomplete or invalid evidence"
     end
 
     private
 
-    def review_request(place_id, location_code, depth, tag)
-      { keyword: "place_id:#{place_id}", location_code: location_code, language_code: "en",
-        depth: depth, sort_by: "newest", priority: 1, tag: tag }
+    def review_request(place_id, cid, location_code, depth, tag)
+      identity = if cid && !place_id && cid.match?(/\A[1-9][0-9]{0,19}\z/) && cid.to_i < 2**64
+        { cid: cid }
+      elsif !cid && place_id
+        { keyword: "place_id:#{place_id}" }
+      else
+        raise ScopeError, "Invalid Google review listing identity"
+      end
+      identity.merge(location_code: location_code, language_code: "en", depth: depth, sort_by: "newest", priority: 1, tag: tag)
     end
 
     def validate_id(value)

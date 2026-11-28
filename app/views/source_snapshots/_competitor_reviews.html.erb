@@ -1,0 +1,22 @@
+<% fields = sample.metrics %>
+<h2>Competitor Google review sample</h2>
+<p><%= SeoWorkflows::CompetitorReviews.status(sample) %> · <%= fields.fetch("market") %> · Week ending <%= fields.fetch("period_on") %></p>
+<p><%= link_to "View the original Google local pack capture", competitor_capture_seo_workflows_path(capture_id: fields.fetch("capture_id")) %></p>
+<% if fields["state"] == "captured" %>
+  <p><%= fields.fetch("reviews_sampled") %> of <%= fields.fetch("reviews_reported") %> reported reviews sampled.</p>
+  <p><%= SeoWorkflows::CompetitorReviews.comparison(sample) %></p>
+  <table>
+    <thead><tr><th scope="col">Week ending</th><th scope="col">New reviews in sample</th><th scope="col">Average rating</th><th scope="col">Coverage</th></tr></thead>
+    <tbody>
+      <% fields.fetch("records").each do |week| %>
+        <tr><td><%= week.fetch("week_ending") %></td><td><%= week.fetch("new_reviews") %></td><td><%= week["average_rating"] || "Unavailable" %></td>
+          <td><%= week.fetch("complete_coverage") ? "Complete" : "Partial" %></td></tr>
+      <% end %>
+    </tbody>
+  </table>
+<% elsif fields["state"].in?(%w[queued collecting submitted]) %>
+  <p><%= link_to "Check sample progress", source_snapshot_path(sample), class: "button" %></p>
+<% elsif fields["state"] == "unconfirmed" %>
+  <p>The attempt stays reserved to avoid a duplicate charge.</p>
+<% end %>
+<p><%= link_to "Competitor review monitoring", competitor_reviews_seo_workflows_path %></p>

@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_26_080000) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_28_010000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -101,6 +101,22 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_26_080000) do
     t.index ["site_id"], name: "index_ai_settings_on_site_id", unique: true
   end
 
+  create_table "ai_visibility_schedules", force: :cascade do |t|
+    t.bigint "site_id", null: false
+    t.bigint "approved_by_id", null: false
+    t.string "site_host", null: false
+    t.string "settings_revision", null: false
+    t.string "approval_revision", null: false
+    t.date "next_due_on", null: false
+    t.boolean "enabled", default: true, null: false
+    t.string "paused_reason"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["approved_by_id"], name: "index_ai_visibility_schedules_on_approved_by_id"
+    t.index ["enabled", "next_due_on"], name: "index_ai_visibility_schedules_on_enabled_and_next_due_on"
+    t.index ["site_id"], name: "index_ai_visibility_schedules_on_site_id", unique: true
+  end
+
   create_table "analytics_connections", force: :cascade do |t|
     t.bigint "site_id", null: false
     t.text "access_token"
@@ -148,6 +164,24 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_26_080000) do
     t.index ["site_id"], name: "index_business_profile_connections_on_site_id", unique: true
   end
 
+  create_table "business_profile_edit_approvals", force: :cascade do |t|
+    t.bigint "site_id", null: false
+    t.bigint "baseline_id", null: false
+    t.bigint "approved_by_id"
+    t.string "site_host", null: false
+    t.string "provider", null: false
+    t.string "scope_digest", null: false
+    t.string "field", null: false
+    t.string "before_digest", null: false
+    t.string "expected_digest", null: false
+    t.datetime "approved_at", null: false
+    t.index ["approved_by_id"], name: "index_business_profile_edit_approvals_on_approved_by_id"
+    t.index ["baseline_id"], name: "index_business_profile_edit_approvals_on_baseline_id"
+    t.index ["site_id", "baseline_id", "field", "expected_digest"], name: "index_profile_edit_approvals_on_expected_edit", unique: true
+    t.index ["site_id", "site_host", "provider", "scope_digest", "approved_at"], name: "index_profile_edit_approvals_on_scope"
+    t.index ["site_id"], name: "index_business_profile_edit_approvals_on_site_id"
+  end
+
   create_table "business_profile_publications", force: :cascade do |t|
     t.bigint "seo_workflow_run_id", null: false
     t.integer "row_index", null: false
@@ -161,6 +195,20 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_26_080000) do
     t.index ["confirmed_by_id"], name: "index_business_profile_publications_on_confirmed_by_id"
     t.index ["seo_workflow_run_id", "row_index"], name: "index_business_profile_publications_on_draft", unique: true
     t.index ["seo_workflow_run_id"], name: "index_business_profile_publications_on_seo_workflow_run_id"
+  end
+
+  create_table "citation_fixes", force: :cascade do |t|
+    t.bigint "site_id", null: false
+    t.bigint "source_snapshot_id", null: false
+    t.bigint "marked_by_id"
+    t.string "directory", null: false
+    t.string "issue", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["source_snapshot_id", "directory", "issue"], name: "index_citation_fixes_on_finding", unique: true
+    t.index ["marked_by_id"], name: "index_citation_fixes_on_marked_by_id"
+    t.index ["site_id"], name: "index_citation_fixes_on_site_id"
+    t.index ["source_snapshot_id"], name: "index_citation_fixes_on_source_snapshot_id"
   end
 
   create_table "daily_slots", force: :cascade do |t|
@@ -243,6 +291,29 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_26_080000) do
     t.index ["site_id"], name: "index_local_falcon_connections_on_site_id", unique: true
   end
 
+  create_table "local_falcon_scan_schedules", force: :cascade do |t|
+    t.bigint "site_id", null: false
+    t.bigint "keyword_id", null: false
+    t.bigint "approved_by_id", null: false
+    t.string "keyword_phrase", null: false
+    t.string "connection_revision", null: false
+    t.string "approval_revision", null: false
+    t.string "frequency", null: false
+    t.integer "grid_size", null: false
+    t.decimal "radius", precision: 5, scale: 2, null: false
+    t.integer "credit_limit", null: false
+    t.date "next_due_on", null: false
+    t.boolean "enabled", default: true, null: false
+    t.string "last_outcome"
+    t.date "last_checked_on"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["approved_by_id"], name: "index_local_falcon_scan_schedules_on_approved_by_id"
+    t.index ["enabled", "next_due_on"], name: "index_local_falcon_scan_schedules_on_enabled_and_next_due_on"
+    t.index ["keyword_id"], name: "index_local_falcon_scan_schedules_on_keyword_id"
+    t.index ["site_id"], name: "index_local_falcon_scan_schedules_on_site_id", unique: true
+  end
+
   create_table "local_falcon_street_maps", force: :cascade do |t|
     t.bigint "source_snapshot_id", null: false
     t.string "report_key", null: false
@@ -307,7 +378,20 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_26_080000) do
     t.jsonb "provider_report", default: {}, null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.string "citation_status", default: "off", null: false
+    t.text "citation_inputs"
+    t.jsonb "citation_report", default: {}, null: false
+    t.bigint "citation_requested_by_id"
+    t.date "citation_requested_on"
+    t.datetime "citation_started_at"
+    t.string "lookup_provider", default: "local_seo_data", null: false
+    t.string "citation_provider", default: "local_seo_data", null: false
+    t.jsonb "dataforseo_scopes", default: {}, null: false
+    t.bigint "maps_snapshot_id"
+    t.index ["citation_requested_by_id"], name: "index_prospect_audits_on_citation_requested_by_id"
+    t.index ["maps_snapshot_id"], name: "index_prospect_audits_on_maps_snapshot_id"
     t.index ["requested_by_id"], name: "index_prospect_audits_on_requested_by_id"
+    t.index ["site_id", "site_host", "citation_requested_on"], name: "index_prospect_audits_on_citation_day", unique: true, where: "(citation_requested_on IS NOT NULL)"
     t.index ["site_id", "site_host", "requested_on", "target_host", "business_name", "market", "keyword"], name: "index_prospect_audits_on_daily_scope", unique: true
     t.index ["site_id", "site_host", "requested_on"], name: "index_prospect_audits_on_site_and_day"
     t.index ["site_id"], name: "index_prospect_audits_on_site_id"
@@ -406,9 +490,10 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_26_080000) do
     t.string "slack_revision"
     t.string "slack_status", default: "off", null: false
     t.datetime "slack_attempted_at"
+    t.string "comparison_key", default: "", null: false
     t.index ["email_status", "id"], name: "index_seo_workflow_notifications_on_email_status_and_id"
     t.index ["recipient_id"], name: "index_seo_workflow_notifications_on_recipient_id"
-    t.index ["seo_workflow_run_id", "kind"], name: "index_seo_workflow_notifications_on_event", unique: true
+    t.index ["seo_workflow_run_id", "kind", "comparison_key"], name: "index_seo_workflow_notifications_on_comparison", unique: true
     t.index ["seo_workflow_run_id"], name: "index_seo_workflow_notifications_on_seo_workflow_run_id"
     t.index ["slack_status", "id"], name: "index_seo_workflow_notifications_on_slack_status_and_id"
   end
@@ -440,9 +525,11 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_26_080000) do
     t.datetime "delivered_at"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.string "run_key", default: "", null: false
+    t.text "review_binding"
     t.index ["delivered_by_id"], name: "index_seo_workflow_runs_on_delivered_by_id"
     t.index ["reviewed_by_id"], name: "index_seo_workflow_runs_on_reviewed_by_id"
-    t.index ["site_id", "template_key", "site_host", "period_on"], name: "index_seo_workflow_runs_on_period_identity", unique: true
+    t.index ["site_id", "template_key", "site_host", "period_on", "run_key"], name: "index_seo_workflow_runs_on_period_identity", unique: true
     t.index ["site_id"], name: "index_seo_workflow_runs_on_site_id"
   end
 
@@ -521,6 +608,10 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_26_080000) do
     t.bigint "seo_workflow_email_owner_id"
     t.text "seo_slack_webhook"
     t.string "seo_slack_revision"
+    t.decimal "m1_solv_drop_threshold", precision: 5, scale: 2
+    t.decimal "m1_rank_drop_threshold", precision: 5, scale: 2
+    t.jsonb "m5_brand_aliases", default: {}, null: false
+    t.jsonb "p2_search_ads_target", default: {}, null: false
     t.index ["seo_workflow_email_owner_id"], name: "index_sites_on_seo_workflow_email_owner_id"
     t.index ["workspace_id", "host"], name: "index_sites_on_workspace_id_and_host", unique: true
     t.index ["workspace_id"], name: "index_sites_on_workspace_id"
@@ -759,23 +850,36 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_26_080000) do
   add_foreign_key "ai_runs", "sites", on_delete: :cascade
   add_foreign_key "ai_runs", "users", on_delete: :nullify
   add_foreign_key "ai_settings", "sites", on_delete: :cascade
+  add_foreign_key "ai_visibility_schedules", "sites", on_delete: :cascade
+  add_foreign_key "ai_visibility_schedules", "users", column: "approved_by_id", on_delete: :cascade
   add_foreign_key "analytics_connections", "sites", on_delete: :cascade
   add_foreign_key "analytics_grants", "sites", on_delete: :cascade
   add_foreign_key "analytics_grants", "users", on_delete: :cascade
   add_foreign_key "business_profile_connections", "sites", on_delete: :cascade
+  add_foreign_key "business_profile_edit_approvals", "sites", on_delete: :cascade
+  add_foreign_key "business_profile_edit_approvals", "source_snapshots", column: "baseline_id", on_delete: :cascade
+  add_foreign_key "business_profile_edit_approvals", "users", column: "approved_by_id", on_delete: :nullify
   add_foreign_key "business_profile_publications", "seo_workflow_runs", on_delete: :cascade
   add_foreign_key "business_profile_publications", "users", column: "confirmed_by_id", on_delete: :nullify
+  add_foreign_key "citation_fixes", "sites", on_delete: :cascade
+  add_foreign_key "citation_fixes", "source_snapshots", on_delete: :cascade
+  add_foreign_key "citation_fixes", "users", column: "marked_by_id", on_delete: :nullify
   add_foreign_key "daily_slots", "tracking_series"
   add_foreign_key "keyword_actions", "tracking_series"
   add_foreign_key "keyword_page_assignments", "keywords"
   add_foreign_key "keywords", "sites"
   add_foreign_key "local_falcon_connections", "sites", on_delete: :cascade
+  add_foreign_key "local_falcon_scan_schedules", "keywords", on_delete: :cascade
+  add_foreign_key "local_falcon_scan_schedules", "sites", on_delete: :cascade
+  add_foreign_key "local_falcon_scan_schedules", "users", column: "approved_by_id", on_delete: :cascade
   add_foreign_key "local_falcon_street_maps", "source_snapshots", on_delete: :cascade
   add_foreign_key "login_sessions", "users"
   add_foreign_key "memberships", "users"
   add_foreign_key "memberships", "workspaces"
   add_foreign_key "project_tasks", "sites", on_delete: :cascade
   add_foreign_key "prospect_audits", "sites", on_delete: :cascade
+  add_foreign_key "prospect_audits", "source_snapshots", column: "maps_snapshot_id", on_delete: :nullify
+  add_foreign_key "prospect_audits", "users", column: "citation_requested_by_id", on_delete: :nullify
   add_foreign_key "prospect_audits", "users", column: "requested_by_id", on_delete: :nullify
   add_foreign_key "rank_observations", "daily_slots"
   add_foreign_key "search_console_connections", "sites"

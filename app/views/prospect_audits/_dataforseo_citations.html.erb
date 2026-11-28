@@ -1,0 +1,16 @@
+<p>Google search sample for <%= report.fetch("market") %>. Directories without a verified match remain unverified.</p>
+<ul>
+  <% report.fetch("records").each do |row| %>
+    <li>
+      <strong><%= row.fetch("directory") %></strong> ·
+      <% if row.fetch("verified_count").positive? %>
+        <%= pluralize(row.fetch("verified_count"), "verified listing") %>.
+        <% if row.fetch("issues").any? %><%= row.fetch("issues").map(&:humanize).join(", ") %>.<% end %>
+      <% elsif row.fetch("candidate_count").positive? %>
+        Directory candidates found. Listing identity unverified.
+      <% else %>
+        No candidate in the sampled results. Directory unverified.
+      <% end %>
+    </li>
+  <% end %>
+</ul>

@@ -1,0 +1,37 @@
+<h3>Monthly citation monitoring</h3>
+<p>Run the same public question in Google AI Overviews, ChatGPT, Gemini and Perplexity, plus Claude when enabled. M5 shows each engine’s coverage and alerts when a comparable response stops citing your site.</p>
+<% if workspace_owner? %>
+  <% settings = guide.ai_monitor_settings %>
+  <% schedule = guide.ai_schedule %>
+  <% if schedule&.enabled? %>
+    <% if settings && schedule.settings_revision == settings.fetch(:revision) && schedule.site_host == current_site.host %>
+      <p>Next collection <strong><%= schedule.next_due_on %></strong> from 08:00 UTC.</p>
+    <% else %>
+      <p>The approved setup has changed. Review the current configuration before the next collection.</p>
+    <% end %>
+    <%= button_to "Pause monthly monitoring", pause_ai_visibility_schedule_seo_workflows_path, method: :patch, class: "button" %>
+  <% elsif schedule %>
+    <p>Monthly monitoring is paused.</p>
+  <% end %>
+  <% if settings %>
+    <details>
+      <summary>Review monthly DataForSEO approval</summary>
+      <p><strong>Public question</strong> <%= settings.fetch(:prompt) %></p>
+      <p>Country <%= settings.fetch(:country) %>. Google uses desktop search in <%= settings.fetch(:google_market) %>. Monthly collection starts on the first day from 08:00 UTC.</p>
+      <p>Engines <%= settings.fetch(:engines).map { |engine| SeoWorkflows::AiVisibilitySample::LABELS.fetch(engine) }.to_sentence %>. Each check uses up to <%= settings.fetch(:engines).size %> billable DataForSEO tasks under the configured limits. Loading an asynchronous Google AI Overview may incur an additional charge.</p>
+      <%= form_with url: approve_ai_visibility_schedule_seo_workflows_path, method: :patch do |form| %>
+        <%= form.hidden_field :revision, value: settings.fetch(:revision) %>
+        <p>
+          <%= form.check_box :approved, required: true, include_hidden: false %>
+          <%= form.label :approved, "I approve recurring DataForSEO charges for this question." %>
+        </p>
+        <%= form.submit "Approve monthly monitoring", class: "button" %>
+      <% end %>
+    </details>
+  <% else %>
+    <p>Ask your operator to enable all four engines and approve a standard public question and country. Verify the Google search market for that country.</p>
+  <% end %>
+<% end %>
+<% if guide.ai_cycle %>
+  <p><%= link_to "View latest scheduled coverage", source_snapshot_path(guide.ai_cycle) %> · <%= guide.ai_cycle.observed_on %> (UTC)</p>
+<% end %>
