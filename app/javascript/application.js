@@ -94,6 +94,26 @@ document.addEventListener("turbo:load", () => {
   more.closest("[data-workspace-navigation]").classList.add("workspace-nav-enhanced")
 })
 
+for (const event of ["turbo:load", "turbo:render"]) {
+  document.addEventListener(event, () => {
+    document.querySelectorAll("[data-account-password]").forEach(button => { button.hidden = false })
+  })
+}
+
+document.addEventListener("click", event => {
+  const button = event.target.closest("[data-account-password]")
+  if (!button) return
+
+  const field = document.getElementById(button.getAttribute("aria-controls"))
+  if (!field) return
+
+  const show = field.type === "password"
+  field.type = show ? "text" : "password"
+  const action = show ? "Hide" : "Show"
+  button.textContent = action
+  button.setAttribute("aria-label", `${action} ${button.dataset.accountPassword}`)
+})
+
 let assistantPoll
 let assistantPath
 let pollCount = 0

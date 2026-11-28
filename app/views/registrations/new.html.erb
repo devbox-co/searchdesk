@@ -1,7 +1,46 @@
-<% content_for :title, "Create an account" %><div class="auth"><p class="eyebrow">Account</p><h1>Create your workspace</h1><p>Set up a private home for your business's keywords, observations and connections.</p>
-<%= render "shared/errors", record: @user %><%= form_with scope: :user, url: signup_path, class: "stack" do |f| %>
-<%= f.label :email %><%= f.email_field :email, value: @user&.email, required: true, autocomplete: "email", autofocus: true %>
-<%= f.label :password, "Password (at least 12 characters)" %><%= f.password_field :password, required: true, minlength: 12, autocomplete: "new-password" %>
-<%= f.label :password_confirmation, "Confirm password" %><%= f.password_field :password_confirmation, required: true, autocomplete: "new-password" %>
-<%= f.submit "Create account", class: "button solid" %><% end %>
-<p><%= link_to "Already have an account? Sign in", login_path %></p></div>
+<% content_for :title, "Create an account" %>
+<div class="account-entry">
+  <section class="account-panel" aria-labelledby="account-create-heading">
+    <header class="account-heading">
+      <span class="account-icon"><%= ui_icon(:building, size: 24) %></span>
+      <h1 id="account-create-heading">Create your workspace</h1>
+      <p>Sign up to keep your site’s rankings, reports and actions in one place.</p>
+    </header>
+
+    <%= render "shared/errors", record: @user %>
+    <%= form_with scope: :user, url: signup_path, class: "account-form" do |form| %>
+      <div class="account-field">
+        <%= form.label :email, "Email" %>
+        <%= form.email_field :email, value: @user.email, required: true, autocomplete: "email", autocapitalize: "none" %>
+      </div>
+      <div class="account-field">
+        <%= form.label :password, "Password" %>
+        <p id="account-password-hint" class="hint">Use at least 12 characters.</p>
+        <%= render "shared/account_password", form: form, field: :password, name: "password",
+          autocomplete: "new-password", minlength: 12, described_by: "account-password-hint" %>
+      </div>
+      <div class="account-field">
+        <%= form.label :password_confirmation, "Confirm password" %>
+        <%= render "shared/account_password", form: form, field: :password_confirmation, name: "password confirmation",
+          autocomplete: "new-password" %>
+      </div>
+      <%= form.submit "Create account", class: "button solid account-submit" %>
+    <% end %>
+
+    <p class="account-switch">Already have an account? <%= link_to "Sign in", login_path %></p>
+  </section>
+
+  <aside class="account-context" aria-labelledby="account-setup-heading">
+    <h2 id="account-setup-heading">After you create your account</h2>
+    <ol class="account-steps" role="list">
+      <li>
+        <%= ui_icon(:globe, size: 19) %>
+        <div><strong>Set up your website</strong><p>Choose how to collect rankings or try a fictional demo.</p></div>
+      </li>
+      <li>
+        <%= ui_icon(:search, size: 19) %>
+        <div><strong>Start a keyword watchlist</strong><p>Add a search phrase and connect the reporting sources you use.</p></div>
+      </li>
+    </ol>
+  </aside>
+</div>

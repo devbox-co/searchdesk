@@ -1,4 +1,41 @@
-<% content_for :title, "Sign in" %><div class="auth"><p class="eyebrow">Account</p><h1>Sign in to Searchdesk</h1><p>Open your business's daily rankings and recommended actions.</p>
-<%= form_with scope: :session, url: login_path, class: "stack" do |f| %><%= f.label :email %><%= f.email_field :email, required: true, autocomplete: "username", autofocus: true %><%= f.label :password %><%= f.password_field :password, required: true, autocomplete: "current-password" %><%= f.submit "Sign in", class: "button solid" %><% end %>
-<div class="auth-links"><%= link_to "Create an account", signup_path %><%= link_to "Forgot password?", new_password_reset_path %></div>
-<details id="public-catalogue" class="guide"><summary>Browse integrations (<%= IntegrationCatalogue::ROWS.size %>)</summary><ul class="shortlist"><% IntegrationCatalogue::ROWS.each do |entry| %><li><strong><%= entry.name %></strong> <small><%= entry.mode %></small></li><% end %></ul><%= link_to "Search the full catalogue", public_catalogue_path %></details></div>
+<% content_for :title, "Sign in" %>
+<div class="account-entry">
+  <section class="account-panel" aria-labelledby="sign-in-heading">
+    <header class="account-heading">
+      <span class="account-icon"><%= ui_icon(:overview, size: 24) %></span>
+      <h1 id="sign-in-heading">Sign in to Searchdesk</h1>
+      <p>Open your workspace to check rankings, reports and actions.</p>
+    </header>
+
+    <%= form_with scope: :session, url: login_path, class: "account-form" do |form| %>
+      <div class="account-field">
+        <%= form.label :email, "Email" %>
+        <%= form.email_field :email, value: @email, required: true, autocomplete: "username", autocapitalize: "none" %>
+      </div>
+      <div class="account-field">
+        <div class="account-field-heading">
+          <%= form.label :password, "Password" %>
+          <%= link_to "Forgot password?", new_password_reset_path, class: "account-recovery" %>
+        </div>
+        <%= render "shared/account_password", form: form, field: :password, name: "password", autocomplete: "current-password" %>
+      </div>
+      <%= form.submit "Sign in", class: "button solid account-submit" %>
+    <% end %>
+
+    <p class="account-switch">New to Searchdesk? <%= link_to "Create an account", signup_path %></p>
+  </section>
+
+  <aside class="account-context" aria-labelledby="account-integrations-heading">
+    <h2 id="account-integrations-heading"><%= ui_icon(:integrations, size: 19) %> Data sources</h2>
+    <p>See which services connect to Searchdesk and which reports you can import.</p>
+    <details id="public-catalogue" class="seo-disclosure">
+      <summary>Browse integrations (<%= IntegrationCatalogue::ROWS.size %>)</summary>
+      <ul class="account-source-list" role="list">
+        <% IntegrationCatalogue::ROWS.each do |entry| %>
+          <li><strong><%= entry.name %></strong><small><%= entry.mode %></small></li>
+        <% end %>
+      </ul>
+      <%= link_to "Search the full catalogue", public_catalogue_path, class: "seo-quiet-link" %>
+    </details>
+  </aside>
+</div>

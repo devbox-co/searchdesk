@@ -1,0 +1,68 @@
+.account-entry {
+  display: grid;
+  grid-template-columns: minmax(0, 29rem) minmax(0, 20rem);
+  align-items: start;
+  gap: 1.3rem clamp(1.3rem, 4vw, 3rem);
+  max-width: 52rem;
+  margin: .6rem auto 0;
+}
+.shell:has(.account-entry) > .flash { max-width: 52rem; margin-inline: auto; }
+.account-panel {
+  min-width: 0;
+  padding: clamp(1.1rem, 3vw, 2rem);
+  border: 1px solid var(--line);
+  border-radius: .65rem;
+  background: var(--paper);
+}
+.account-heading { margin-bottom: 1.15rem; }
+.account-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 2.6rem;
+  height: 2.6rem;
+  margin-bottom: .55rem;
+  border-radius: .5rem;
+  color: var(--link);
+  background: #eaf0fb;
+}
+.account-heading h1 { margin: 0 0 .4rem; font-size: clamp(1.85rem, 3.25vw, 2.45rem); }
+.account-heading p, .account-switch, .account-context p { color: var(--muted); }
+.account-heading p { margin: 0; max-width: 38ch; }
+.account-form { display: grid; gap: .8rem; }
+.account-field { min-width: 0; }
+.account-field label { display: block; margin: 0 0 .22rem; font-size: .89rem; font-weight: 650; }
+.account-field .hint { margin: 0 0 .35rem; }
+.account-field-heading { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: .2rem .65rem; }
+.account-recovery { font-size: .84rem; font-weight: 650; }
+.account-field input, .account-form .account-submit { min-height: 44px; width: 100%; }
+.account-password-control { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .35rem; }
+.account-password-toggle {
+  min-height: 44px;
+  min-width: 3.5rem;
+  padding: .3rem .55rem;
+  border: 1px solid var(--control);
+  border-radius: .42rem;
+  background: var(--paper);
+  color: var(--link);
+  font-size: .85rem;
+  font-weight: 650;
+}
+.account-password-toggle:hover { background: var(--washed); }
+.account-form .account-submit { margin-top: .12rem; }
+.account-switch { margin: .95rem 0 0; padding-top: .75rem; border-top: 1px solid var(--line); font-size: .9rem; }
+.account-switch a { font-weight: 650; }
+
+.account-context { min-width: 0; padding: .8rem 0 .5rem; border-top: 3px solid var(--line); }
+.account-context h2 { display: flex; align-items: center; gap: .4rem; margin-bottom: .4rem; font-size: 1.08rem; }
+.account-context .ui-icon { flex: none; color: var(--link); }
+.account-context p { margin: 0 0 .6rem; font-size: .9rem; }
+.account-steps, .account-source-list { list-style: none; margin: 0; padding: 0; }
+.account-steps li { display: flex; align-items: flex-start; gap: .55rem; padding-block: .65rem; border-top: 1px solid var(--line); }
+.account-steps p { margin: .15rem 0 0; }
+.account-source-list li { padding: .4rem 0; border-bottom: 1px solid var(--line); font-size: .87rem; }
+.account-source-list small { display: block; color: var(--muted); }
+@media (max-width: 680px) {
+  .account-entry { grid-template-columns: minmax(0, 1fr); max-width: 29rem; margin-top: 0; }
+  .shell:has(.account-entry) > .flash { max-width: 29rem; }
+  .account-context { margin-inline: .15rem; }
+}

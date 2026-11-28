@@ -11,6 +11,14 @@ class WorkspaceInterfaceTest < ActionDispatch::IntegrationTest
   test "public catalogue reveals all seventeen methods without granting site access" do
     get login_path
     assert_select "#public-catalogue li", count: 17
+    assert_select ".account-field-heading a[href=?]", new_password_reset_path, text: "Forgot password?"
+    assert_select 'button[type="button"][aria-controls="session_password"][hidden]', text: "Show"
+    post login_path, params: { session: { email: @owner.email, password: "fictional-incorrect-password" } }
+    assert_response :unprocessable_entity
+    assert_select "input#session_email[value=?]", @owner.email
+    assert_select "input#session_password[value]", count: 0
+    assert_select "[role=status]", text: /Check your email and password/
+    assert_empty @owner.login_sessions
     get public_catalogue_path, params: { q: "LOCALFALCON" }
     assert_select "article h2", text: "Local Falcon", count: 1
     assert_select "article .badge", text: "Read existing reports"

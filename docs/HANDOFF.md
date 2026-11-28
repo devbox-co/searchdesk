@@ -49,6 +49,8 @@ OpenAI bills the API organization separately from the Searchdesk workspace allow
 
 The Overview preview and full report identify published AI briefs as **Prepared by Searchdesk AI**. A fallback reads **Built from local evidence**. The report and Overview use `AiAssistant::OwnerBrief` to present a takeaway and one first action from the original cited facts. Each finding opens to its saved measurements and source links. Reading a historical brief needs no new AI request.
 
+Sign in keeps the recovery link beside the password and retains the email if sign-in fails. Sign in and Create account use optional password visibility controls. The forms still use Rails authentication and the existing password reset and account onboarding routes.
+
 Onboarding presents Manual imports, Fictional demo and Managed daily tracking as radio choices in the existing site creation form. In the Site setup guide, the checklist shows the current step and the first saved keyword. Add a keyword, finish or go to Overview from the checklist. Email, connection and manual ranking links are in Optional setup.
 
 Assistant opens with saved evidence on a direct visit. A suggested question from Overview or Actions opens the prefilled question first when the current user can ask. Section links reach saved evidence, questions, daily briefs and any visible question history.

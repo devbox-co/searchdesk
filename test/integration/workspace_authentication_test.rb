@@ -9,6 +9,11 @@ class WorkspaceAuthenticationTest < ActionDispatch::IntegrationTest
     get dashboard_path
     assert_redirected_to login_path
 
+    get signup_path
+    assert_select 'input#user_password[minlength="12"][aria-describedby="account-password-hint"]'
+    assert_select 'input#user_password_confirmation[autocomplete="new-password"]'
+    assert_select 'button[type="button"][aria-controls="user_password_confirmation"][hidden]'
+    assert_select ".account-switch a[href=?]", login_path, text: "Sign in"
     assert_difference("User.count", 1) do
       post signup_path, params: { user: { email: " Owner@Example.org ", password: PASSWORD, password_confirmation: PASSWORD } }
     end
