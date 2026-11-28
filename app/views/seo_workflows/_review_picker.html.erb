@@ -1,0 +1,7 @@
+<% if connected %>
+  <%= button_to "Choose an unanswered Google review", inspect_live_business_profile_path, form: { data: { turbo: false } }, class: "button solid" %>
+<% elsif BusinessProfileConnection.allowed_for?(current_site) %>
+  <%= link_to "Connect Google Business Profile", business_profile_path, class: "button" %>
+<% else %>
+  <p>Ask your operator to enable Google Business Profile publishing for this site. You can import review ratings for a manual reply.</p>
+<% end %>

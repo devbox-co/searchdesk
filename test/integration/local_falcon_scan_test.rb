@@ -46,8 +46,8 @@ class LocalFalconScanTest < ActionDispatch::IntegrationTest
 
     route = request_maps_scan_seo_workflows_path
     approval = { keyword_id: term.id, size: "3", radius: "2.5", revision: LocalFalcon::ScanCollection.revision(site) }
-    get setup_seo_workflows_path
-    assert_select "#M1 form[action=?]", route
+    get visibility_maps_path
+    assert_select "#maps-scan-settings form[action=?]", route
     post route, params: approval
     assert_empty LocalFalcon::ScanCollection.scope(site)
     stub_const(LocalFalcon, :Client, fake) do

@@ -1,0 +1,6 @@
+<%= render "shared/section_links", label: "Local presence sections", links: [
+  ["Summary", local_presence_path, active == :summary, :overview],
+  ["Reviews", local_reviews_path, active == :reviews, :message],
+  ["Business Profile", local_business_profile_path, active == :profile, :building],
+  ["Citations", citation_checklist_seo_workflows_path, active == :citations, :list]
+] %>

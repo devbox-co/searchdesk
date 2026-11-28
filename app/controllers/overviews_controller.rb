@@ -13,8 +13,12 @@ class OverviewsController < ApplicationController
     @rank_rows = Tracking::Dashboard.rows(site: current_site, date: @today, device: @device)
     @visibility_map = LocalFalcon::VisibilityMap.new(site: current_site, through: @today, report_id: params[:map_scan])
     @latest_audit = SiteAudit.where(site: current_site, host: current_site.host).order(created_at: :desc, id: :desc).first
+    @weekly_report = SeoWorkflowRun.for_current_site(current_site).where(template_key: "R1", run_key: "", status: "complete")
+      .order(period_on: :desc, id: :desc).first
     @latest_brief = AiRun.published_briefs_for(site: current_site, user: current_user, limit: 1).first
-    @work = SeoWork.new(site: current_site, can_manage: can_manage_site?, owner: workspace_owner?)
+    if workspace_owner?
+      @pending_workflow_reviews = SeoWorkflowRun.for_current_site(current_site).awaiting_owner_review.limit(3).to_a
+    end
     no_store
   end
 end

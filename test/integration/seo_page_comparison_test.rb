@@ -14,8 +14,8 @@ class SeoPageComparisonTest < ActionDispatch::IntegrationTest
 
     route = compare_landing_pages_seo_workflows_path
     inputs = { own_page_url: "https://garden.example/consultations", competitor_page_url: "https://clinic.example/consultations" }
-    get setup_seo_workflows_path
-    assert_select '#E4 input[type=submit][value="Compare public pages"]'
+    get website_content_path
+    assert_select '#page-comparison input[type=submit][value="Compare public pages"]'
     assert_no_difference -> { site.source_snapshots.count } do
       post route, params: inputs.merge(competitor_page_url: "https://clinic.example/consultations?token=no")
     end

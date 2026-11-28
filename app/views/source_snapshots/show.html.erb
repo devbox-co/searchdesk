@@ -1,131 +1,159 @@
 <% content_for :title, @snapshot.title %>
-<div class="form-page"><%= link_to "← Source evidence", source_snapshots_path, class: "back" %>
-  <p class="eyebrow"><%= @snapshot.provider %> · <%= compact_date(@snapshot.observed_on) %></p><h1><%= @snapshot.title %></h1>
-  <h2>Scope</h2><p><%= @snapshot.scope %></p>
-  <% if @snapshot.keyword.present? %><p>Keyword · <%= link_to @snapshot.keyword, source_snapshots_path(keyword: @snapshot.keyword) %></p><% end %>
-  <% if @maps_grid %>
-    <p><%= link_to "Open Google Maps grid", dashboard_path(map_scan: @snapshot.external_id, anchor: "maps-visibility"), class: "button" %>
-      <% if workspace_owner? %><%= link_to "Download grid CSV for Local SEO Brain", geogrid_source_snapshot_path(@snapshot), class: "button" %><% end %></p>
-  <% end %>
-  <% if @maps_scan_request %>
-    <h2>Google Maps scan request</h2>
-    <p><%= LocalFalcon::ScanCollection.status_text(@snapshot) %></p>
-    <p><%= @snapshot.metrics.fetch("size") %> × <%= @snapshot.metrics.fetch("size") %> grid ·
-      <%= @snapshot.metrics.fetch("radius") %> mile radius · <%= @snapshot.metrics.fetch("credits") %> approved credits.</p>
-    <% if @snapshot.metrics["report_key"] %><p>Local Falcon report key · <%= @snapshot.metrics.fetch("report_key") %></p><% end %>
-    <% if (saved = @snapshot.metrics["snapshot_id"]) %><%= link_to "View saved grid", source_snapshot_path(saved), class: "button" %><% end %>
-    <%= link_to "Return to M1 setup", setup_seo_workflows_path(anchor: "M1") %>
-  <% elsif @business_profile_json %>
-    <%= render "business_profile_json", reading: @snapshot.metrics %>
-    <p><%= link_to "Return to SEO tasks", seo_workflows_path(anchor: "workflow-evidence") %></p>
-  <% elsif @profile_monitor %>
-    <h2>Business Profile reading</h2>
-    <p><%= @snapshot.metrics.fetch("state").humanize %><%= " · Sandbox" if @snapshot.metrics["sandbox"] %></p>
-    <% if (fields = @snapshot.metrics["fields"]) %>
-      <dl class="facts">
-        <% LocalSeoData::BusinessProfile::LABELS.each do |key, label| %>
-          <dt><%= label %></dt>
-          <dd><% if fields.key?(key) %><%= fields.fetch(key).fetch("present") ? "Value returned" : "Returned empty" %><% else %>Unavailable<% end %></dd>
-        <% end %>
-      </dl>
+<div class="source-evidence-page evidence-detail">
+  <%= link_to rank_icon_text(:arrow_left, "Back to source evidence"), source_snapshots_path(evidence_filters), class: "seo-quiet-link" %>
+  <header class="evidence-detail-heading">
+    <h1><%= @snapshot.title %></h1>
+    <dl class="evidence-detail-meta">
+      <div><dt>Report date</dt><dd><%= time_tag @snapshot.observed_on, compact_date(@snapshot.observed_on) %></dd></div>
+      <div><dt>Source</dt><dd><%= evidence_source_name(@snapshot.provider) %></dd></div>
+      <% if @snapshot.keyword.present? %>
+        <div><dt>Keyword</dt><dd><%= link_to @snapshot.keyword, source_snapshots_path(keyword: @snapshot.keyword) %></dd></div>
+      <% end %>
+    </dl>
+  </header>
+  <section class="evidence-scope" aria-labelledby="evidence-scope-heading">
+    <h2 id="evidence-scope-heading">Measurement scope</h2>
+    <p><%= @snapshot.scope %></p>
+  </section>
+  <div class="evidence-readings">
+    <% if @maps_grid %>
+      <div class="buttons">
+        <%= seo_action("Open Google Maps grid", dashboard_path(map_scan: @snapshot.external_id, anchor: "maps-visibility"), icon: :map_pin, primary: true) %>
+        <% if workspace_owner? %><%= seo_action("Download grid CSV for Local SEO Brain", geogrid_source_snapshot_path(@snapshot), icon: :file_text) %><% end %>
+      </div>
     <% end %>
-  <% elsif @review_activity %>
-    <h2>Google review sample</h2>
-    <p><%= @snapshot.metrics.fetch("state").humanize %></p>
-    <% if @snapshot.metrics.key?("reviews_sampled") %>
-      <p>Provider returned <%= @snapshot.metrics["reviews_sampled"] %> of <%= @snapshot.metrics["reviews_reported"] %> reported reviews.</p>
-    <% end %>
-    <% if (weeks = @snapshot.metrics["records"]) %>
-      <ul>
-        <% weeks.each do |week| %>
-          <li><strong>Week ending <%= week.fetch("week_ending") %></strong>
-            · <%= week.fetch("new_reviews") %> sampled reviews
-            · <%= week["complete_coverage"] ? "Complete week" : "Partial sample" %>
-            <p>Average rating <%= week["average_rating"] || "Unavailable" %> ·
-              <%= week.fetch("unanswered_low_rating", 0) %> unanswered low ratings ·
-              <%= week.fetch("new_one_star", 0) %> one-star reviews.</p>
-            <% if (sentiment = week["review_sentiment"]) %>
-              <p><%= sentiment.fetch("written_reviews") %> written reviews analyzed ·
-                <%= sentiment.fetch("positive") %> positive · <%= sentiment.fetch("negative") %> negative ·
-                <%= sentiment.fetch("mixed") %> mixed · <%= sentiment.fetch("unclassified") %> unclassified.</p>
-              <% SeoWorkflows::ReviewSentiment::THEMES.each do |key, (label, _)| %>
-                <% if (counts = sentiment.fetch("themes")[key]) %>
-                  <p><%= label %> · <%= counts.fetch("positive", 0) %> praise · <%= counts.fetch("negative", 0) %> concerns.</p>
+    <% if @maps_scan_request %>
+      <h2>Google Maps scan request</h2>
+      <p><%= LocalFalcon::ScanCollection.status_text(@snapshot) %></p>
+      <p><%= @snapshot.metrics.fetch("size") %> × <%= @snapshot.metrics.fetch("size") %> grid ·
+        <%= @snapshot.metrics.fetch("radius") %> mile radius · <%= @snapshot.metrics.fetch("credits") %> approved credits.</p>
+      <% if @snapshot.metrics["report_key"] %><p>Local Falcon report key · <%= @snapshot.metrics.fetch("report_key") %></p><% end %>
+      <% if (saved = @snapshot.metrics["snapshot_id"]) %><%= link_to "View saved grid", source_snapshot_path(saved), class: "button" %><% end %>
+      <%= link_to "Back to Google Maps", visibility_maps_path %>
+    <% elsif @business_profile_json %>
+      <%= render "business_profile_json", reading: @snapshot.metrics %>
+      <p><%= link_to "Import or export evidence", seo_workflows_path(evidence_tools: "1", anchor: "workflow-evidence") %></p>
+    <% elsif @profile_monitor %>
+      <h2>Business Profile reading</h2>
+      <p><%= @snapshot.metrics.fetch("state").humanize %><%= " · Sandbox" if @snapshot.metrics["sandbox"] %></p>
+      <% if (fields = @snapshot.metrics["fields"]) %>
+        <dl class="facts">
+          <% LocalSeoData::BusinessProfile::LABELS.each do |key, label| %>
+            <dt><%= label %></dt>
+            <dd><% if fields.key?(key) %><%= fields.fetch(key).fetch("present") ? "Value returned" : "Returned empty" %><% else %>Unavailable<% end %></dd>
+          <% end %>
+        </dl>
+      <% end %>
+    <% elsif @review_activity %>
+      <h2>Google review sample</h2>
+      <p><%= @snapshot.metrics.fetch("state").humanize %></p>
+      <% if @snapshot.metrics.key?("reviews_sampled") %>
+        <p>Provider returned <%= @snapshot.metrics["reviews_sampled"] %> of <%= @snapshot.metrics["reviews_reported"] %> reported reviews.</p>
+      <% end %>
+      <% if (weeks = @snapshot.metrics["records"]) %>
+        <ul>
+          <% weeks.each do |week| %>
+            <li><strong>Week ending <%= week.fetch("week_ending") %></strong>
+              · <%= week.fetch("new_reviews") %> sampled reviews
+              · <%= week["complete_coverage"] ? "Complete week" : "Partial sample" %>
+              <p>Average rating <%= week["average_rating"] || "Unavailable" %> ·
+                <%= week.fetch("unanswered_low_rating", 0) %> unanswered low ratings ·
+                <%= week.fetch("new_one_star", 0) %> one-star reviews.</p>
+              <% if (sentiment = week["review_sentiment"]) %>
+                <p><%= sentiment.fetch("written_reviews") %> written reviews analyzed ·
+                  <%= sentiment.fetch("positive") %> positive · <%= sentiment.fetch("negative") %> negative ·
+                  <%= sentiment.fetch("mixed") %> mixed · <%= sentiment.fetch("unclassified") %> unclassified.</p>
+                <% SeoWorkflows::ReviewSentiment::THEMES.each do |key, (label, _)| %>
+                  <% if (counts = sentiment.fetch("themes")[key]) %>
+                    <p><%= label %> · <%= counts.fetch("positive", 0) %> praise · <%= counts.fetch("negative", 0) %> concerns.</p>
+                  <% end %>
                 <% end %>
               <% end %>
-            <% end %>
-          </li>
-        <% end %>
-      </ul>
-    <% end %>
-  <% elsif @trustpilot_reviews %>
-    <h2>Trustpilot weekly reviews</h2>
-    <p><%= link_to "View the verified Trustpilot profile", @snapshot.metrics.fetch("profile_url"), target: "_blank", rel: "noopener noreferrer" %></p>
-    <div class="lf-table-scroll" role="region" aria-label="Trustpilot weekly review readings" tabindex="0">
-      <table>
-        <thead><tr><th scope="col">Week ending</th><th scope="col">New reviews</th><th scope="col">Average new-review rating</th><th scope="col">Coverage</th></tr></thead>
-        <tbody>
-          <% @snapshot.metrics.fetch("records").each do |week| %>
-            <tr><td><%= week.fetch("week_ending") %></td><td><%= week.fetch("new_reviews") %></td>
-              <td><%= week["average_rating"] || "Unavailable" %></td><td><%= week.fetch("complete_coverage") ? "Complete" : "Partial" %></td></tr>
+            </li>
           <% end %>
-        </tbody>
-      </table>
-    </div>
-    <p><%= link_to "Preview saved weekly reviews", evidence_preview_seo_workflows_path(template: "M2") %></p>
-  <% elsif @competitor_reviews %>
-    <%= render "competitor_reviews", sample: @snapshot %>
-  <% elsif @ai_cycle %>
-    <h2>Scheduled citation coverage</h2>
-    <p>Collection date <%= @snapshot.observed_on %> (UTC). <%= @snapshot.metrics["status"] == "complete" ? "Collection finished." : "Collection in progress." %></p>
-    <% if @snapshot.metrics["status"] == "complete" %>
-      <ul>
-        <% SeoWorkflows::AiVisibilityCycle.new(@snapshot).rows.each do |row| %>
-          <li>
-            <strong><%= row.fetch("source") %></strong>
-            <p><%= row.fetch("text") %></p>
-            <% unless row.fetch("path") == source_snapshot_path(@snapshot) %>
-              <%= link_to "View current sample", row.fetch("path"), class: "schedule-source-link" %>
+        </ul>
+      <% end %>
+    <% elsif @trustpilot_reviews %>
+      <h2>Trustpilot weekly reviews</h2>
+      <p><%= link_to "View the verified Trustpilot profile", @snapshot.metrics.fetch("profile_url"), target: "_blank", rel: "noopener noreferrer" %></p>
+      <div class="lf-table-scroll" role="region" aria-label="Trustpilot weekly review readings" tabindex="0">
+        <table>
+          <thead><tr><th scope="col">Week ending</th><th scope="col">New reviews</th><th scope="col">Average new-review rating</th><th scope="col">Coverage</th></tr></thead>
+          <tbody>
+            <% @snapshot.metrics.fetch("records").each do |week| %>
+              <tr><td><%= week.fetch("week_ending") %></td><td><%= week.fetch("new_reviews") %></td>
+                <td><%= week["average_rating"] || "Unavailable" %></td><td><%= week.fetch("complete_coverage") ? "Complete" : "Partial" %></td></tr>
             <% end %>
-            <% if row["baseline_path"] %>
-              <%= link_to "View comparison sample", row.fetch("baseline_path"), class: "schedule-source-link" %>
-            <% end %>
-          </li>
+          </tbody>
+        </table>
+      </div>
+      <p><%= link_to "Preview saved weekly reviews", evidence_preview_seo_workflows_path(template: "M2") %></p>
+    <% elsif @competitor_reviews %>
+      <%= render "competitor_reviews", sample: @snapshot %>
+    <% elsif @ai_cycle %>
+      <h2>Scheduled citation coverage</h2>
+      <p>Collection date <%= @snapshot.observed_on %> (UTC). <%= @snapshot.metrics["status"] == "complete" ? "Collection finished." : "Collection in progress." %></p>
+      <% if @snapshot.metrics["status"] == "complete" %>
+        <ul>
+          <% SeoWorkflows::AiVisibilityCycle.new(@snapshot).rows.each do |row| %>
+            <li>
+              <strong><%= row.fetch("source") %></strong>
+              <p><%= row.fetch("text") %></p>
+              <% unless row.fetch("path") == source_snapshot_path(@snapshot) %>
+                <%= link_to "View current sample", row.fetch("path"), class: "schedule-source-link" %>
+              <% end %>
+              <% if row["baseline_path"] %>
+                <%= link_to "View comparison sample", row.fetch("baseline_path"), class: "schedule-source-link" %>
+              <% end %>
+            </li>
+          <% end %>
+        </ul>
+      <% end %>
+      <%= link_to "Back to AI visibility", visibility_ai_path, class: "button" %>
+    <% elsif @ai_sample %>
+      <h2>AI response sample</h2>
+      <p><%= SeoWorkflows::AiVisibilitySample.status_text(@snapshot) %></p>
+      <p><%= SeoWorkflows::BrandMentions.status_text(@snapshot) %></p>
+      <dl class="facts">
+        <dt>Model</dt><dd><%= @snapshot.metrics.fetch("model") %></dd>
+        <dt>Country</dt><dd><%= @snapshot.metrics.fetch("country") %></dd>
+        <% if @snapshot.metrics["location"] %>
+          <dt>Search market</dt><dd><%= @snapshot.metrics.fetch("location") %></dd>
+          <% if @snapshot.metrics["device"] %><dt>Device</dt><dd><%= @snapshot.metrics.fetch("device").humanize %></dd><% end %>
         <% end %>
-      </ul>
+      </dl>
+    <% elsif @page_comparison %>
+      <%= render "page_comparison", comparison: @snapshot %>
+    <% elsif @citation_audit %>
+      <h2>Directory checks</h2>
+      <%= render "citation_directories", records: @snapshot.metrics.fetch("records") %>
+      <p><%= link_to "Open citation fix checklist", citation_checklist_seo_workflows_path %></p>
+    <% elsif @dedicated_lsa %>
+      <%= render "dedicated_lsa", sample: @snapshot.metrics %>
+    <% else %>
+      <h2>Reported metrics</h2>
+      <% if @snapshot.metrics.empty? %>
+        <p>No metrics were provided with this record.</p>
+      <% else %>
+        <dl class="facts evidence-metrics">
+          <% @snapshot.metrics.each do |label, value| %>
+            <dt><%= label.humanize %></dt>
+            <dd><% if value.is_a?(Hash) || value.is_a?(Array) %><pre><%= JSON.pretty_generate(value) %></pre><% else %><%= value.nil? ? "Not reported" : value.to_s %><% end %></dd>
+          <% end %>
+        </dl>
+      <% end %>
     <% end %>
-    <%= link_to "Back to M5 setup", setup_seo_workflows_path(anchor: "M5"), class: "button" %>
-  <% elsif @ai_sample %>
-    <h2>AI response sample</h2>
-    <p><%= SeoWorkflows::AiVisibilitySample.status_text(@snapshot) %></p>
-    <p><%= SeoWorkflows::BrandMentions.status_text(@snapshot) %></p>
-    <dl class="facts">
-      <dt>Model</dt><dd><%= @snapshot.metrics.fetch("model") %></dd>
-      <dt>Country</dt><dd><%= @snapshot.metrics.fetch("country") %></dd>
-      <% if @snapshot.metrics["location"] %>
-        <dt>Search market</dt><dd><%= @snapshot.metrics.fetch("location") %></dd>
-        <% if @snapshot.metrics["device"] %><dt>Device</dt><dd><%= @snapshot.metrics.fetch("device").humanize %></dd><% end %>
+  </div>
+  <section class="evidence-reference" aria-labelledby="evidence-reference-heading">
+    <h2 id="evidence-reference-heading">Source reference</h2>
+    <dl>
+      <div><dt>Record ID</dt><dd><%= @snapshot.external_id %></dd></div>
+      <% if @snapshot.source_path.present? %>
+        <div><dt>Source file</dt><dd class="source-reference"><%= @snapshot.source_path %></dd></div>
       <% end %>
     </dl>
-  <% elsif @page_comparison %>
-    <%= render "page_comparison", comparison: @snapshot %>
-  <% elsif @citation_audit %>
-    <h2>Directory checks</h2>
-    <%= render "citation_directories", records: @snapshot.metrics.fetch("records") %>
-    <p><%= link_to "Open citation fix checklist", citation_checklist_seo_workflows_path %></p>
-  <% elsif @dedicated_lsa %>
-    <%= render "dedicated_lsa", sample: @snapshot.metrics %>
-  <% else %>
-    <h2>Reported metrics</h2><p>These values use the source and scope shown above.</p>
-    <% if @snapshot.metrics.empty? %><p>No numerical metrics were provided with this record.</p><% end %>
-    <dl class="facts">
-      <% @snapshot.metrics.each do |label, value| %>
-        <dt><%= label.humanize %></dt>
-        <dd><% if value.is_a?(Hash) || value.is_a?(Array) %><pre><%= JSON.pretty_generate(value) %></pre><% else %><%= value.nil? ? "Not reported" : value.to_s %><% end %></dd>
-      <% end %>
-    </dl>
-  <% end %>
-  <h2>Source reference</h2><p><%= @snapshot.external_id %></p>
-  <% if @snapshot.source_path.present? %><p class="source-reference"><%= @snapshot.source_path %></p><% end %>
-  <% if @snapshot.source_url.present? %><%= link_to "Open source ↗", @snapshot.source_url, target: "_blank", rel: "noopener noreferrer", class: "button" %><% end %>
+    <% if @snapshot.source_url.present? %>
+      <%= seo_action("Open original source", @snapshot.source_url, icon: :external_link, target: "_blank", rel: "noopener noreferrer") %>
+    <% end %>
+  </section>
 </div>

@@ -34,7 +34,7 @@ class IntegrationCatalogue
     "google-search-console" => %w[GSC clicks impressions average\ position search\ performance],
     "google-analytics" => %w[GA4 website\ visits sessions engaged\ sessions events enquiries],
     "dataforseo" => %w[local\ organic\ rankings keyword\ rankings desktop mobile town],
-    "local-falcon" => %w[Maps grid geogrid map\ pack GBP Business\ Profile],
+    "local-falcon" => %w[Maps\ grid geogrid map\ pack GBP Business\ Profile],
     "google-business-profile" => %w[GBP Google\ Maps listing calls directions website\ clicks],
     "rank-import" => %w[local\ organic\ rankings manual\ observation],
     "semrush" => %w[keyword\ rankings Position\ Tracking search\ features local\ pack]

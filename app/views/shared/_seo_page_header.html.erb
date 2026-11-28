@@ -1,0 +1,13 @@
+<header class="seo-page-header">
+  <div class="seo-page-heading">
+    <span class="seo-page-symbol"><%= ui_icon(icon, size: 26) %></span>
+    <div>
+      <h1><%= title %></h1>
+      <% if local_assigns[:context].present? %><p class="seo-page-context"><%= context %></p><% end %>
+      <p class="seo-page-description"><%= description %></p>
+    </div>
+  </div>
+  <% if local_assigns[:actions].present? %>
+    <div class="seo-page-actions"><%= actions %></div>
+  <% end %>
+</header>

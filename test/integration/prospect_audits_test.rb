@@ -17,7 +17,9 @@ class ProspectAuditsTest < ActionDispatch::IntegrationTest
 
   test "owner starts P1 from the task list and sees scoped observations after a capped crawl" do
     get seo_workflows_path
-    assert_select "a[href=?]", prospect_audits_path, text: "Live prospect audits"
+    assert_select "#task-P1 a[href=?]", prospect_audits_path(anchor: "workflow-controls-P1"), text: "Prospect audit"
+    get prospect_audits_path
+    assert_select "#workflow-controls-P1 button", "Run from imported evidence"
     get new_prospect_audit_path
     assert_select "form[action=?] input[type=submit]", prospect_audits_path, count: 1
     with_site_fixture do |requests|

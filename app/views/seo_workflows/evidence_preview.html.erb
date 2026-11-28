@@ -5,7 +5,11 @@
       <h1><%= @template.key %> <%= @template.name %></h1>
       <p class="rank-intro"><%= @template.key == "M2" ? "Saved weekly preview" : "Current-period preview" %> · <%= current_site.name %> · <%= @start %> to <%= @day %></p>
     </div>
-    <%= link_to "Workflow setup", setup_seo_workflows_path(anchor: @template.key), class: "button" %>
+    <div class="seo-tool-links">
+      <% path, label = workflow_subject_destination(@template.key) %>
+      <%= link_to "Back to #{label}", path, class: "button" %>
+      <%= link_to "Workflow setup", setup_seo_workflows_path(anchor: @template.key), class: "button" %>
+    </div>
   </header>
   <% evidence_rows = @rows %>
   <% if (entry = evidence_rows.find { |row| row["weekly_performance"] }) %>

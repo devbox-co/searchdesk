@@ -1,0 +1,18 @@
+<% content_for :title, "Google Maps" %>
+<div class="seo-tools">
+  <%= render "shared/seo_page_header", title: "Google Maps", icon: :map_pin,
+    description: "Open a saved scan to see where customers in #{current_site.location} find your listing." %>
+  <%= render "links", active: :maps, device: params[:rank_device].presence_in(%w[mobile desktop]) %>
+  <%= render "dashboard/map_visibility", visibility_map: @visibility_map, map_route: :visibility_maps_path,
+    scan_tools_path: "#maps-scan-settings", use_workflow_actions: true %>
+  <section class="card seo-subject-card seo-tool-section" id="maps-scan-settings" tabindex="-1" aria-labelledby="maps-settings-heading">
+    <%= render "shared/seo_card_heading", title: "Scans, imports and alerts", icon: :settings, id: "maps-settings-heading" %>
+    <%= render "seo_workflows/maps_scan", guide: @guide, context: workflow_section_params("M1") %>
+    <div class="seo-tool-links seo-context-links">
+      <% if workspace_owner? %><%= seo_action("Import geogrid evidence", workflow_import_path("geogrid", key: "M1"), icon: :upload) %><% end %>
+      <%= seo_action("Weekly Maps and ranking movement", workflow_result_destination("M1", @weekly_movement).first, icon: :file_text) %>
+      <%= seo_action("Report and schedule settings", "#workflow-controls-M1", icon: :calendar) %>
+    </div>
+  </section>
+  <%= render "seo_workflows/subject_controls", key: "M1", title: "Weekly Maps report and schedule" %>
+</div>

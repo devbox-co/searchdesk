@@ -176,3 +176,26 @@
 .evidence-table-scroll { max-width: 100%; overflow-x: auto; }
 .page-comparison-table { width: 100%; min-width: 34rem; text-align: left; }
 .page-comparison-table :is(th, td) { padding: 0.5rem; border-bottom: 1px solid var(--line); }
+
+.schedules-page .schedule-runtime { margin-block: .8rem .55rem; gap: .25rem .7rem; flex-wrap: wrap; }
+.schedules-page .schedule-runtime > div { flex: 1 1 12rem; min-width: 0; }
+.schedules-page .schedule-runtime .schedule-refresh { min-height: 40px; font-weight: 650; }
+.schedules-page .schedule-section { margin-block: 1rem 1.5rem; }
+.schedules-page .schedule-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1.75fr); gap: .35rem clamp(.85rem, 2vw, 1.6rem); }
+.schedules-page .schedule-identity h3 { width: auto; }
+.schedules-page .schedule-timing { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.schedules-page .schedule-link { width: fit-content; display: inline-flex; align-items: center; min-height: 36px; padding: 0; }
+.schedules-page .schedule-detail { margin: 0; }
+.schedules-page .schedule-checks summary { padding-block: .45rem; }
+.schedule-frequency { margin: .35rem 0 0; }
+.schedule-frequency div { display: flex; flex-wrap: wrap; gap: .1rem .55rem; align-items: baseline; }
+.schedule-frequency dt { color: var(--muted); font-size: .74rem; font-weight: 650; }
+.schedule-frequency dd { margin: 0; color: var(--muted); font-size: .82rem; }
+.schedule-utilities { margin-top: 1.1rem; }
+
+@media (max-width: 640px) {
+  .schedule-jumps .seo-jump-links { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .schedules-page .schedule-row { display: grid; grid-template-columns: minmax(0, 1fr); gap: .45rem; padding: .75rem .85rem; }
+  .schedules-page .schedule-timing { margin-top: .15rem; }
+  .schedules-page .schedule-timing > :first-child { grid-column: auto; }
+}

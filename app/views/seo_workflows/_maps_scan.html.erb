@@ -1,4 +1,5 @@
-<h3>Google Maps geogrids</h3>
+<% context = local_assigns.fetch(:context, {}) %>
+<h3 id="maps-scan-tools">Google Maps geogrids</h3>
 <% if guide.maps_grid %>
   <p>Latest grid · <%= guide.maps_grid.keyword %> · <%= guide.maps_grid.observed_on %>.
     <%= link_to "View saved grid", source_snapshot_path(guide.maps_grid) %>
@@ -12,13 +13,14 @@
     <%= link_to LocalFalcon::ScanCollection.status_text(guide.maps_request), source_snapshot_path(guide.maps_request) %>.</p>
 <% end %>
 <% if workspace_owner? %>
-  <%= render "recurring_maps_scan", guide: guide, schedule: current_site.local_falcon_scan_schedule %>
+  <%= render "seo_workflows/recurring_maps_scan", guide: guide, schedule: current_site.local_falcon_scan_schedule, context: context %>
   <details>
-    <summary>Maps visibility alerts</summary>
+    <summary id="maps-visibility-alerts">Maps visibility alerts</summary>
     <p>Set either threshold to alert on matching saved grids. Leave a field blank to turn off that check.
-      Use Run now to check the last closed week, or enable the M1 schedule to check it automatically.</p>
+      Generate a report from saved evidence to check the last closed week, or enable the M1 schedule to check it automatically.</p>
     <%= form_with model: current_site, url: maps_visibility_alerts_seo_workflows_path, method: :patch,
-      class: "schedule-evidence-form" do |form| %>
+      class: "schedule-evidence-form", data: { turbo: context.empty? } do |form| %>
+      <%= render "seo_workflows/return_fields", context: context %>
       <div class="field">
         <%= form.label :m1_solv_drop_threshold, "Share of local voice drop (percentage points)" %>
         <%= form.number_field :m1_solv_drop_threshold, min: 0.01, max: 100, step: 0.01, placeholder: "10" %>
@@ -34,7 +36,8 @@
     <details>
       <summary>Request a live Local Falcon scan</summary>
       <p>One request per site per day. The scan centres on the verified listing. Local Falcon charges one existing credit per pin. AI analysis is off.</p>
-      <%= form_with url: request_maps_scan_seo_workflows_path, class: "schedule-evidence-form" do |form| %>
+      <%= form_with url: request_maps_scan_seo_workflows_path, class: "schedule-evidence-form", data: { turbo: context.empty? } do |form| %>
+      <%= render "seo_workflows/return_fields", context: context %>
         <%= form.hidden_field :revision, value: guide.maps_revision %>
         <div class="field">
           <%= form.label :keyword_id, "Tracked keyword" %>
@@ -61,7 +64,8 @@
     <details>
       <summary>Import an existing Local Falcon grid</summary>
       <p>Paste a completed Google Maps report key for this site. Importing uses the existing report.</p>
-      <%= form_with url: import_maps_grid_seo_workflows_path do |form| %>
+      <%= form_with url: import_maps_grid_seo_workflows_path, data: { turbo: context.empty? } do |form| %>
+      <%= render "seo_workflows/return_fields", context: context %>
         <div class="field">
           <%= form.label :report_key, "Local Falcon report key" %>
           <%= form.text_field :report_key, required: true, maxlength: 15, pattern: "[a-f0-9]{15}" %>

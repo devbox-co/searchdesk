@@ -1,12 +1,74 @@
-<% content_for :title, "Set up a site" %><div class="form-page"><p class="eyebrow">Workspace setup</p><h1>Set up a site</h1><p>Start with your website and the town or area where your customers search. You can add keywords and connect reporting sources after saving.</p><%= render "shared/errors", record: @site %>
-<%= form_with scope: :site, url: onboarding_path, class: "stack" do |f| %>
-<%= f.label :tracking_mode, "Observation source" %><%= f.select :tracking_mode, [["Manual · import observed rankings", "manual"], ["Demo · five fictional keywords and sample history", "demo"], ["DataForSEO · managed daily collection", "dataforseo"]], selected: @site&.tracking_mode.presence || "manual" %>
-<p class="hint">Choose Manual to start using free Google reports and import existing rankings. DataForSEO adds paid, scheduled local checks when your operator has enabled them. Demo supplies a sample business if you leave the fields blank. <%= link_to "Compare data sources", public_catalogue_path %>.</p>
-<%= f.label :name, "Business or site name" %><%= f.text_field :name, value: @site&.name, maxlength: 120, placeholder: "Parkside Plumbing" %>
-<%= f.label :host, "Website hostname" %><%= f.text_field :host, value: @site&.host, autocapitalize: "none", placeholder: "parkside.example" %>
-<%= f.label :location, "Search location" %><%= f.text_field :location, value: @site&.location, placeholder: "Norwich, England, United Kingdom" %>
-<%= f.label :rank_country_code, "Search country code" %><%= f.text_field :rank_country_code, value: @rank_country_code.presence || "GB", maxlength: 2, autocapitalize: "characters", placeholder: "GB" %>
-<p class="hint">Use a two-letter code such as GB or US for Search Console. For managed local tracking, also enter the town. We match the location with the provider before daily collection begins.</p>
-<%= f.label :language, "Search language code" %><%= f.text_field :language, value: @site&.language.presence || "en", required: true, maxlength: 8 %>
-<%= f.label :time_zone, "Reporting time zone" %><%= f.text_field :time_zone, value: @site&.time_zone.presence || "Europe/London", required: true %>
-<%= f.submit "Create site", class: "button solid" %><% end %></div>
+<% content_for :title, "Set up a site" %>
+<% selected_mode = @site.tracking_mode.presence || "manual" %>
+<% tracking_sources = [
+  ["manual", "Manual imports", "Import rankings you’ve already collected. Connect Google reporting after setup."],
+  ["demo", "Fictional demo", "Explore five sample keywords and their history. You can leave the website details blank."],
+  ["dataforseo", "Managed daily tracking", "DataForSEO runs paid local checks when your operator has configured it."]
+] %>
+
+<div class="site-setup-page onboarding-page">
+  <%= render "shared/seo_page_header", title: "Set up a site", icon: :globe,
+    description: "Choose a ranking source and the area where your customers search." %>
+  <%= render "shared/errors", record: @site %>
+
+  <%= form_with scope: :site, url: onboarding_path, class: "onboarding-form" do |form| %>
+    <fieldset class="onboarding-source">
+      <legend>Ranking source</legend>
+      <div class="onboarding-source-options">
+        <% tracking_sources.each do |value, label, description| %>
+          <label class="onboarding-source-choice">
+            <%= form.radio_button :tracking_mode, value, checked: selected_mode == value,
+              aria: { labelledby: "ranking-source-#{value}-label", describedby: "ranking-source-#{value}-description" } %>
+            <span>
+              <strong id="ranking-source-<%= value %>-label"><%= label %></strong>
+              <small id="ranking-source-<%= value %>-description"><%= description %></small>
+            </span>
+          </label>
+        <% end %>
+      </div>
+      <div class="onboarding-source-links">
+        <%= link_to "Compare data sources", public_catalogue_path, class: "seo-quiet-link" %>
+        <%= link_to "Skip to Create site", "#create-site", class: "seo-quiet-link onboarding-demo-jump", data: { turbo: false } %>
+      </div>
+    </fieldset>
+
+    <section class="onboarding-details" aria-labelledby="onboarding-details-heading">
+      <h2 id="onboarding-details-heading">Website and search area</h2>
+      <div class="onboarding-fields">
+        <div>
+          <%= form.label :name, "Business or site name" %>
+          <%= form.text_field :name, value: @site.name, maxlength: 120, autocomplete: "organization", placeholder: "Parkside Plumbing" %>
+        </div>
+        <div>
+          <%= form.label :host, "Website hostname" %>
+          <%= form.text_field :host, value: @site.host, autocapitalize: "none", autocomplete: "url", placeholder: "parkside.example" %>
+        </div>
+        <div class="onboarding-location">
+          <%= form.label :location, "Search location" %>
+          <%= form.text_field :location, value: @site.location, placeholder: "Norwich, England, United Kingdom",
+            aria: { describedby: "onboarding-location-hint" } %>
+          <p class="hint" id="onboarding-location-hint">Include the town for managed tracking. We match it with the provider before daily collection begins.</p>
+        </div>
+        <div>
+          <%= form.label :rank_country_code, "Search country code" %>
+          <%= form.text_field :rank_country_code, value: @rank_country_code.presence || "GB", maxlength: 2, autocapitalize: "characters",
+            placeholder: "GB", aria: { describedby: "onboarding-country-hint" } %>
+          <p class="hint" id="onboarding-country-hint">Two-letter code for Search Console, such as GB or US.</p>
+        </div>
+        <div>
+          <%= form.label :language, "Search language code" %>
+          <%= form.text_field :language, value: @site.language.presence || "en", required: true, maxlength: 8 %>
+        </div>
+        <div class="onboarding-timezone">
+          <%= form.label :time_zone, "Reporting time zone" %>
+          <%= form.text_field :time_zone, value: @site.time_zone.presence || "Europe/London", required: true %>
+        </div>
+      </div>
+      <div class="onboarding-submit">
+        <%= button_tag type: "submit", class: "button solid", id: "create-site" do %>
+          <%= ui_icon(:plus, size: 16) %> Create site
+        <% end %>
+      </div>
+    </section>
+  <% end %>
+</div>

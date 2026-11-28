@@ -24,7 +24,7 @@ class ProspectMapsTest < ActionDispatch::IntegrationTest
     calls = []
     stub_const(LocalFalcon, :Client, fixture_client(calls)) do
       get setup_seo_workflows_path
-      assert_select "#P1 a[href=?]", prospect_audits_path
+      assert_select "#P1 a[href=?]", prospect_audits_path(anchor: "workflow-controls-P1")
       get prospect_audit_path(@audit)
       assert_select "form[action^=?]", preview_maps_prospect_audit_path(@audit)
       assert_select "form[action=?]", request_maps_prospect_audit_path(@audit), false

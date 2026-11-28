@@ -5,6 +5,7 @@ class SiteAuditsController < ApplicationController
     scope = SiteAudit.where(site: current_site, host: current_site.host).order(created_at: :desc, id: :desc)
     @recent_audits = scope.limit(8).to_a
     @audit = params[:run].present? ? scope.find(params[:run]) : @recent_audits.first
+    @latest_page_comparison = SeoWorkflows::PageComparison.scope(current_site).order(observed_on: :desc, id: :desc).first
     @connection = current_site.search_console_connection
     @performance = SearchConsole::PerformanceOverview.new(current_site)
     return unless @connection && %w[connected delayed].include?(@connection.status) &&

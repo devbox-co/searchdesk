@@ -46,6 +46,8 @@ class AssistantInterfaceTest < ActionDispatch::IntegrationTest
     connection.update!(status: "ready", last_verified_at: Time.current)
     get assistant_path(starter: "movement")
     assert_select "textarea[name=question]", text: /changed since tracking began/
+    assert_select "a[href='#assistant-ask']", text: "Ask a question"
+    assert_equal %w[assistant-ask assistant-review], css_select(".assistant-main > section").map { |section| section["id"] }
     delete assistant_connection_path
     assert_not connection.reload.configured?
     assert_not setting.reload.daily_brief_enabled?

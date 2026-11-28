@@ -1,68 +1,67 @@
 <% content_for :title, "Overview" %>
-<div class="seo-overview">
-  <header class="seo-page-heading">
-    <div>
-      <p class="seo-site-context"><%= ui_icon(:map_pin, size: 16) %> <%= current_site.name %> · <%= current_site.location %></p>
-      <h1>Visibility overview</h1>
-      <p>See where customers find you and what to work on next.</p>
-    </div>
-    <p class="seo-today"><%= ui_icon(:calendar, size: 16) %> <%= time_tag @today, @today.strftime("%A, %-d %B %Y") %></p>
+<div class="overview-page">
+  <header class="overview-header">
+    <h1>Visibility overview</h1>
+    <p class="overview-context"><span><%= ui_icon(:globe, size: 15) %> <%= current_site.host %></span>
+      <time datetime="<%= @today.iso8601 %>"><%= @today.strftime("%-d %B %Y") %></time></p>
   </header>
 
-  <div class="seo-overview-grid">
-    <section class="seo-queue" aria-labelledby="seo-next-heading">
-      <div class="seo-section-heading"><h2 id="seo-next-heading">Next up</h2>
-        <%= link_to "View all work", seo_workflow_overview_path(anchor: "act") %>
-      </div>
-      <% steps = @work.next_steps %>
-      <% if steps.any? %>
-        <%= render "seo_workflows/review_list", items: steps, show_totals: false %>
-      <% else %>
-        <div class="seo-quiet"><%= ui_icon(:check, size: 22) %><div>
-          <h3>No open reviews right now</h3><p>Check your latest reports for changes in search and Maps visibility.</p>
-          <%= link_to "See visibility", "#visibility-summary", class: "seo-text-link" %>
-        </div></div>
-      <% end %>
-    </section>
-
-    <section class="seo-overview-flow" aria-labelledby="seo-flow-heading">
-      <h2 id="seo-flow-heading">SEO workflow</h2>
-      <%= render "seo_workflows/stages", path: seo_workflow_overview_path, compact: true %>
-      <%= link_to seo_workflow_overview_path, class: "seo-flow-link" do %>
-        View workflow and dates <%= ui_icon(:arrow_right, size: 17) %>
-      <% end %>
-    </section>
-  </div>
-
-  <section class="seo-overview-section" id="visibility-summary" aria-labelledby="seo-visibility-heading">
-    <div class="seo-section-heading"><h2 id="seo-visibility-heading">Search and Maps visibility</h2></div>
-    <%= render "visibility_summary" %>
-  </section>
-
-  <section class="seo-overview-section" aria-labelledby="seo-tools-heading">
-    <div class="seo-section-heading"><h2 id="seo-tools-heading">Tools and templates</h2></div>
-    <nav class="seo-tool-grid" aria-label="Tools and templates">
-      <% [
-        [:tasks, "Project tasks", "Find your team’s saved work and its current status.", project_tasks_path],
-        [:layers, "Competing pages", "Compare pages that take turns appearing for a search.", competing_pages_path],
-        [:sparkles, "SEO assistant", "Read daily briefs and ask about saved evidence.", assistant_path],
-        [:file_text, "Templates and reports", "Find recurring SEO tasks, guided questions and developer instructions.", seo_workflow_overview_path(anchor: "templates")],
-        [:audit, "Site audit", "Find crawl issues, broken links and page title problems.", site_audit_path],
-        [:integrations, "Data sources", "Find connections, reports and file import options.", integrations_path]
-      ].each do |icon, title, detail, path| %>
-        <%= link_to path, class: "seo-tool" do %>
-          <%= ui_icon(icon, size: 20) %><span><strong><%= title %></strong><small><%= detail %></small></span>
-          <%= ui_icon(:chevron_right, size: 16) %>
+  <% period = @performance.current %>
+  <section class="overview-summary" aria-label="Visibility summary">
+    <div class="overview-search">
+      <div class="overview-search-heading">
+        <h2>Google Search</h2>
+        <% if period %>
+          <p><%= period[:start].strftime("%-d %b") %> to <%= compact_date(period[:end]) %></p>
         <% end %>
+      </div>
+      <dl class="overview-search-metrics">
+        <% { "clicks" => "Search clicks", "impressions" => "Search impressions" }.each do |metric, name| %>
+          <% value = period&.dig(:metrics, metric) %>
+          <div class="overview-kpi">
+            <dt><%= name %></dt>
+            <dd><strong><%= value.nil? ? "—" : number_with_delimiter(value) %></strong></dd>
+            <% if (difference = period_change(value, @performance.previous&.dig(:metrics, metric))) %>
+              <dd class="overview-change"><%= difference %></dd>
+            <% end %>
+          </div>
+        <% end %>
+      </dl>
+      <% unless period %>
+        <p class="overview-coverage">
+          <span>Awaiting Search Console data</span>
+          <%= link_to "Check coverage", search_console_path %>
+        </p>
       <% end %>
-    </nav>
+    </div>
+    <div class="overview-tracking overview-kpi">
+      <h2>Tracked keywords</h2>
+      <strong><%= current_site.keywords.size %></strong>
+      <%= link_to rank_icon_text(:rankings, "View rankings"), rankings_path, class: "seo-quiet-link", aria: { label: "View keyword rankings" } %>
+    </div>
   </section>
 
+  <nav class="overview-shortcuts" aria-label="Overview shortcuts">
+    <% if @weekly_report %>
+      <div class="overview-weekly">
+        <%= link_to rank_icon_text(:file_text, "Latest weekly performance report"), seo_workflow_path(@weekly_report), class: "seo-quiet-link" %>
+        <time datetime="<%= @weekly_report.period_on.iso8601 %>">Week ending <%= compact_date(@weekly_report.period_on) %></time>
+      </div>
+    <% end %>
+    <%= link_to rank_icon_text(:file_text, "Reports"), reports_path, class: "seo-quiet-link" %>
+    <%= link_to rank_icon_text(:map_pin, "Google Maps"), "#local-visibility", class: "seo-quiet-link" %>
+    <%= link_to rank_icon_text(:calendar, "View schedules"), schedules_path, class: "seo-quiet-link" %>
+    <%= link_to rank_icon_text(:sparkles, "Today’s SEO review"), assistant_path, class: "seo-quiet-link" %>
+  </nav>
+
+  <%= render "shared/pending_workflow_reviews", runs: @pending_workflow_reviews, compact: true %>
   <% if @latest_brief %>
     <%= render "overviews/daily_brief", brief: @latest_brief %>
   <% end %>
+
+  <span id="visibility-summary" tabindex="-1"></span>
   <turbo-frame id="overview-filters" target="_top" data-turbo-action="advance" data-filter-frame="<%= current_site.id %>">
-    <div id="local-visibility">
+    <div id="local-visibility" tabindex="-1">
       <%= render "dashboard/map_visibility", visibility_map: @visibility_map %>
     </div>
     <div class="overview-charts">

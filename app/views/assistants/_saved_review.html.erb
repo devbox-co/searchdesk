@@ -1,0 +1,25 @@
+<section class="assistant-panel assistant-review ai-guided-review" id="assistant-review" tabindex="-1" aria-labelledby="review-heading">
+  <header class="assistant-section-heading">
+    <h2 id="review-heading"><%= ui_icon(:actions) %> What needs attention?</h2>
+    <p class="ai-meta">Evidence reviewed <%= time_tag @review_day, compact_date(@review_day) %></p>
+  </header>
+  <% if @review.any? %>
+    <ul class="ai-review-list" role="list">
+      <% @review.each do |playbook, fact| %>
+        <% reading = AiAssistant::OwnerBrief.for_fact(fact) %>
+        <li>
+          <h3><%= reading&.headline || playbook.title %></h3>
+          <p><%= reading&.meaning || playbook.next_step %></p>
+          <% if reading&.action.present? %><p class="ai-review-step"><%= reading.action %></p><% end %>
+          <%= ai_citation(fact, label: "View evidence · #{fact.fetch("source")}") %>
+        </li>
+      <% end %>
+    </ul>
+  <% else %>
+    <p>Your review will appear when a tracked keyword or a selected data source has reported a result.</p>
+    <div class="ai-controls">
+      <%= seo_action("View keyword tracking", rankings_path, icon: :rankings) %>
+      <%= seo_action("Check data sources", integrations_path, icon: :integrations) %>
+    </div>
+  <% end %>
+</section>

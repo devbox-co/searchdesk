@@ -1,14 +1,60 @@
 <% content_for :title, "Import project records" %>
-<div class="form-page"><p class="eyebrow"><%= current_site.name %></p><h1>Import project records</h1>
-  <p>Choose a JSON file containing dated evidence or project tasks for this site. The same external IDs update existing records.</p>
-  <% if @error %><p class="errors" role="alert"><%= @error %></p><% end %>
-  <%= form_with scope: :project_import, url: project_imports_path, multipart: true, class: "stack" do |f| %>
-    <%= f.label :file, "JSON file (up to 8 MiB)" %><%= f.file_field :file, accept: ".json,application/json", required: true %>
-    <%= f.submit "Import records", class: "button solid" %>
+<div class="source-evidence-page project-import-page">
+  <%= render "shared/seo_page_header", title: "Import project records", icon: :upload,
+    description: "Add dated evidence and project tasks to #{current_site.name} from a JSON file." %>
+
+  <% if @import_totals %>
+    <section class="project-import-receipt" aria-labelledby="project-import-receipt-heading">
+      <div role="status">
+        <h2 id="project-import-receipt-heading">Import complete</h2>
+        <ul class="project-import-counts" role="list">
+          <% [["evidence", "Evidence"], ["tasks", "Tasks"]].each do |type, label| %>
+            <% counts = @import_totals.fetch(type) %>
+            <li><strong><%= label %>:</strong> <%= counts.fetch("created") %> added, <%= counts.fetch("updated") %> updated, <%= counts.fetch("unchanged") %> unchanged</li>
+          <% end %>
+        </ul>
+      </div>
+      <div class="buttons">
+        <%= seo_action("View source evidence", source_snapshots_path, icon: :evidence) %>
+        <%= seo_action("View project tasks", project_tasks_path, icon: :tasks) %>
+      </div>
+    </section>
   <% end %>
-  <details class="guide"><summary>File format</summary>
-    <p>Include either or both arrays. Give every row a stable external ID. Dates use YYYY-MM-DD. Add an optional keyword to attach an evidence record to a phrase.</p>
-    <pre><%= JSON.pretty_generate(evidence: [{provider: "gsc", external_id: "report-1", title: "Monthly clicks", observed_on: Date.current.iso8601, scope: "Web search, selected property and month", metrics: {clicks: 12}}], tasks: [{external_id: "task-1", title: "Review the service page", status: "proposed", priority: "medium"}]) %></pre>
-  </details>
-  <div class="buttons"><%= link_to "Source evidence", source_snapshots_path %><%= link_to "Project tasks", project_tasks_path %></div>
+
+  <div class="project-import-layout">
+    <section class="project-import-upload" aria-labelledby="project-import-upload-heading">
+      <h2 id="project-import-upload-heading">Choose a JSON file</h2>
+      <p id="project-import-file-hint">Use a .json file up to 8 MiB. It can contain evidence, tasks, or both.</p>
+      <% if @error %><p class="project-import-error flash alert" id="project-import-error" role="alert"><%= @error %></p><% end %>
+      <%= form_with scope: :project_import, url: project_imports_path, multipart: true, class: "project-import-form" do |form| %>
+        <%= form.label :file, "Project records file" %>
+        <%= form.file_field :file, accept: ".json,application/json", required: true,
+          aria: { describedby: ["project-import-file-hint", ("project-import-error" if @error)].compact.join(" "), invalid: ("true" if @error) } %>
+        <%= button_tag type: "submit", class: "button solid" do %>
+          <%= ui_icon(:upload, size: 16) %> Import records
+        <% end %>
+      <% end %>
+    </section>
+
+    <section class="project-import-format" aria-labelledby="project-import-format-heading">
+      <h2 id="project-import-format-heading">Prepare your file</h2>
+      <p>Keep each record’s external ID when reimporting. For evidence, use the same source too. Team status and notes carry forward.</p>
+      <details class="seo-disclosure">
+        <summary>JSON format and example</summary>
+        <p>Dates use YYYY-MM-DD. Add a keyword to evidence if it belongs to a search phrase.</p>
+        <pre><code><%= JSON.pretty_generate(
+          evidence: [{provider: "gsc", external_id: "report-1", title: "Monthly clicks", observed_on: "2026-10-31",
+            scope: "Web search, selected property and month", metrics: {clicks: 12}}],
+          tasks: [{external_id: "task-1", title: "Review the service page", status: "proposed", priority: "medium"}]
+        ) %></code></pre>
+      </details>
+    </section>
+  </div>
+
+  <% unless @import_totals %>
+    <%= seo_jump_links("Browse project records", [
+      ["Source evidence", source_snapshots_path, :evidence],
+      ["Project tasks", project_tasks_path, :tasks]
+    ]) %>
+  <% end %>
 </div>

@@ -24,8 +24,8 @@ class LocalFalconRecurringScanTest < ActionDispatch::IntegrationTest
   end
 
   test "an approved due scan submits once, polls, exports its saved grid, and observes the rolling credit limit" do
-    get setup_seo_workflows_path
-    assert_select "#M1 form[action=?]", recurring_maps_scan_seo_workflows_path
+    get visibility_maps_path
+    assert_select "#maps-scan-settings form[action=?]", recurring_maps_scan_seo_workflows_path
     configure
     plan = LocalFalconScanSchedule.sole
     assert_equal Date.new(2026, 7, 2), plan.next_due_on
@@ -64,8 +64,8 @@ class LocalFalconRecurringScanTest < ActionDispatch::IntegrationTest
       assert_equal "credit_limit", plan.reload.last_outcome
       assert_equal receipt.id, LocalFalcon::ScanCollection.scope(@site).sole.id
       assert_equal 0, plan.credits_reserved(Date.new(2026, 8, 1))
-      get setup_seo_workflows_path
-      assert_select "#M1 p", text: /30-day credit limit was reached/
+      get visibility_maps_path
+      assert_select "#maps-scan-settings p", text: /30-day credit limit was reached/
     end
   end
 

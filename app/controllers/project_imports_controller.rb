@@ -3,6 +3,8 @@ class ProjectImportsController < ApplicationController
   MAX_BYTES = 8.megabytes
 
   def new
+    @import_totals = flash[:project_import_totals]
+    flash.delete(:project_import_totals)
   end
 
   def create
@@ -15,8 +17,8 @@ class ProjectImportsController < ApplicationController
       raise ProjectImport::Error, "Use a JSON object with evidence or tasks arrays"
     end
     totals = ProjectImport.call(site: current_site, evidence: package.fetch("evidence", []), tasks: package.fetch("tasks", []))
-    counts = totals.map { |type, n| "#{type.to_s.capitalize}: #{n[:created]} added, #{n[:updated]} updated, #{n[:unchanged]} unchanged" }
-    redirect_to new_project_import_path, notice: counts.join(". ") + "."
+    flash[:project_import_totals] = totals.stringify_keys.transform_values(&:stringify_keys)
+    redirect_to new_project_import_path, status: :see_other
   rescue JSON::ParserError
     @error = "The file could not be read as JSON."
     render :new, status: :unprocessable_entity

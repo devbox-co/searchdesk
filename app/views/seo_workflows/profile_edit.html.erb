@@ -5,7 +5,10 @@
       <h1>Approved Business Profile edit</h1>
       <p class="rank-intro"><%= LocalSeoData::BusinessProfile::LABELS.fetch(@approval.field) %> · <%= @approval.site_host %></p>
     </div>
-    <%= link_to "Return to M3 setup", setup_seo_workflows_path(anchor: "M3"), class: "button" %>
+    <div class="seo-tool-links">
+      <%= link_to "Back to profile changes", local_business_profile_path(anchor: "profile-changes"), class: "button" %>
+      <%= link_to "Return to M3 setup", setup_seo_workflows_path(anchor: "M3"), class: "button" %>
+    </div>
   </header>
   <section class="schedule-section">
     <h2>Approval record</h2>

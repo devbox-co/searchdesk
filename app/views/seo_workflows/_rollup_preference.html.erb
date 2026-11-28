@@ -1,0 +1,5 @@
+<p>Include this site in reports across opted-in locations in this workspace.</p>
+<%= button_to(current_site.seo_workflow_rollup_enabled? ? "Remove this location" : "Include this location",
+  rollup_seo_workflows_path, method: :patch,
+  params: context.merge(enabled: current_site.seo_workflow_rollup_enabled? ? "0" : "1"),
+  form: { data: { turbo: context.empty? } }, class: "button") %>

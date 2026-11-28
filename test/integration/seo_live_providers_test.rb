@@ -122,8 +122,8 @@ class SeoLiveProvidersTest < ActionDispatch::IntegrationTest
     with_environment(env) do
       travel_to Time.utc(2026, 6, 8, 12) do
         route = recover_local_services_evidence_seo_workflows_path
-        get setup_seo_workflows_path
-        assert_select "#M4 form[action=?] select option", route, text: /heating repair.*desktop/
+        get visibility_local_services_ads_path
+        assert_select "main form[action=?] select option", route, text: /heating repair.*desktop/
         @membership.update!(role: "viewer")
         post route, params: { series_id: @competitor_series.id }
         assert_response :forbidden
@@ -235,25 +235,25 @@ class SeoLiveProvidersTest < ActionDispatch::IntegrationTest
       travel_to Time.utc(2026, 5, 31, 12) do
         route = sample_ai_visibility_seo_workflows_path
         settings = SeoWorkflows::AiVisibilitySample.web_settings(@site)
-        params = { engine: "chatgpt", revision: settings.fetch(:revision) }
+        params = { engine: "chatgpt", revision: settings.fetch(:revision), return_to: "section" }
 
         @membership.update!(role: "viewer")
-        get setup_seo_workflows_path
-        assert_select "#M5 button", text: "Sample ChatGPT", count: 0
+        get visibility_ai_path
+        assert_select "main button", text: "Sample ChatGPT", count: 0
         refute_includes response.body, prompt
         post route, params: params
         assert_response :forbidden
         @membership.update!(role: "owner")
-        get setup_seo_workflows_path
-        assert_select "#M5 button", text: "Sample ChatGPT"
+        get visibility_ai_path
+        assert_select "main button", text: "Sample ChatGPT"
         assert_includes response.body, prompt
         assert_no_enqueued_jobs(only: SeoAiVisibilitySampleJob) { post route, params: params.merge(revision: "old") }
 
         assert_enqueued_jobs(1, only: SeoAiVisibilitySampleJob) { post route, params: params }
         sample = @site.source_snapshots.sole
-        assert_redirected_to setup_seo_workflows_path(anchor: "M5")
+        assert_redirected_to visibility_ai_path(anchor: "ai-samples")
         follow_redirect!
-        assert_select "#M5 li", text: /ChatGPT response sample.*Queued for the worker/
+        assert_select "main li", text: /ChatGPT response sample.*Queued for the worker/
         assert_no_enqueued_jobs(only: SeoAiVisibilitySampleJob) { post route, params: params }
 
         responder = lambda do |host, method, path, body|
@@ -275,8 +275,8 @@ class SeoLiveProvidersTest < ActionDispatch::IntegrationTest
         refute_match(/boiler installer|generated fixture|private-fixture-page/, sample.metrics.to_json)
         get source_snapshot_path(sample)
         assert_select "p", text: /Site link observed: yes/
-        get setup_seo_workflows_path
-        assert_select "#M5 li", text: /ChatGPT response sample.*Site link observed: yes/
+        get visibility_ai_path
+        assert_select "main li", text: /ChatGPT response sample.*Site link observed: yes/
         post route, params: params.merge(engine: "gemini")
         queued = @site.source_snapshots.find_by!(external_id: "gemini-2026-05-31")
         with_environment("DATAFORSEO_AI_WEB_PROMPT" => "Changed public prompt") do
@@ -321,8 +321,8 @@ class SeoLiveProvidersTest < ActionDispatch::IntegrationTest
           "status_code" => 20000, "data" => scope, "result" => [scope.merge("items" => items, "item_types" => types)] }] }]
       end
       travel_to Time.utc(2026, 6, 2, 10) do
-        get setup_seo_workflows_path
-        assert_select "#M5 button", text: "Sample Google AI Overview"
+        get visibility_ai_path
+        assert_select "main button", text: "Sample Google AI Overview"
         revision = SeoWorkflows::AiVisibilitySample.web_settings(@site).fetch(:revision)
         stub_provider_http(responder) do
           perform_enqueued_jobs(only: SeoAiVisibilitySampleJob) do
@@ -359,8 +359,8 @@ class SeoLiveProvidersTest < ActionDispatch::IntegrationTest
       with_environment(local_data_env("M2")) do
         other = @workspace.sites.create!(name: "Other", host: "other.example", location: "Bath")
         refute LocalSeoData::Collection.enabled?(other, "M2")
-        get seo_workflows_path
-        assert_select "button", text: "Run now with provider", count: 1
+        get local_reviews_path
+        assert_select "input[type=submit][value='Collect with provider']", count: 1
         @membership.update!(role: "manager")
         post run_seo_workflows_path, params: { template: "M2" }
         assert_response :forbidden
@@ -382,9 +382,9 @@ class SeoLiveProvidersTest < ActionDispatch::IntegrationTest
           [200, { status: "success", data: { reviews: reviews, summary: { total_reviews: reviews.size } } }]
         end
         stub_provider_http(responder) do
-          perform_enqueued_jobs { post run_seo_workflows_path, params: { template: "M2" } }
+          perform_enqueued_jobs { post run_seo_workflows_path, params: provider_run_params("M2") }
           assert_redirected_to seo_workflows_path
-          perform_enqueued_jobs { post run_seo_workflows_path, params: { template: "M2" } }
+          perform_enqueued_jobs { post run_seo_workflows_path, params: provider_run_params("M2") }
         end
         assert_equal 1, @requests.size
         run = @site.seo_workflow_runs.sole
@@ -427,9 +427,9 @@ class SeoLiveProvidersTest < ActionDispatch::IntegrationTest
             { directory: "bing", status: "unverified", name_match: true, address_match: nil, phone_match: true }
           ] } }]
         end
-        get seo_workflows_path
-        assert_select "button", text: "Enable paid schedule", count: 1
-        post schedule_seo_workflows_path, params: { template: "E3", enabled: "1" }
+        get citation_checklist_seo_workflows_path
+        assert_select "input[type=submit][value='Enable paid schedule']", count: 1
+        post schedule_seo_workflows_path, params: provider_schedule_params("E3")
         stub_provider_http(responder) { 2.times { SeoWorkflowScheduleJob.perform_now } }
         assert_equal 1, @requests.size
 
@@ -500,7 +500,7 @@ class SeoLiveProvidersTest < ActionDispatch::IntegrationTest
     travel_to Time.utc(2026, 6, 1, 10) do
       with_environment(local_data_env("M2")) do
         stub_provider_http(->(*) { [503, "Temporary"] }) do
-          2.times { perform_enqueued_jobs { post run_seo_workflows_path, params: { template: "M2" } } }
+          2.times { perform_enqueued_jobs { post run_seo_workflows_path, params: provider_run_params("M2") } }
         end
         assert_equal 1, @requests.size
         run = @site.seo_workflow_runs.sole
@@ -518,8 +518,8 @@ class SeoLiveProvidersTest < ActionDispatch::IntegrationTest
       foreign = Workspace.create!(name: "Other workspace").sites.create!(name: "Other location",
         host: @site.host, location: @site.location)
       route = maps_visibility_alerts_seo_workflows_path
-      get setup_seo_workflows_path
-      assert_select "#M1 form[action=?]", route
+      get visibility_maps_path
+      assert_select "#maps-scan-settings form[action=?]", route
       patch route, params: { site: { m1_solv_drop_threshold: "10", m1_rank_drop_threshold: "2" } }
       assert_redirected_to setup_seo_workflows_path(anchor: "M1")
       assert_equal [10, 2], @site.reload.attributes.values_at("m1_solv_drop_threshold", "m1_rank_drop_threshold")
@@ -667,8 +667,8 @@ class SeoLiveProvidersTest < ActionDispatch::IntegrationTest
         post route, params: params
         assert_response :forbidden
         @membership.update!(role: "owner")
-        get setup_seo_workflows_path
-        assert_select "#P2 form[action=?] select option", route, text: /heating repair.*desktop/
+        get visibility_competitors_path
+        assert_select "main form[action=?] select option", route, text: /heating repair.*desktop/
         post route, params: { series_id: @competitor_series.id + 10_000 }
         assert_response :not_found
 
@@ -725,20 +725,46 @@ class SeoLiveProvidersTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "paid collection and scheduling require matching provider approval while saved reports stay local" do
+    with_environment(lsa_environment) do
+      travel_to Time.utc(2026, 6, 1, 10) do
+        assert_no_enqueued_jobs(only: SeoWorkflowCollectionJob) do
+          post run_seo_workflows_path, params: { template: "M4" }
+          assert_redirected_to seo_workflow_path(@site.seo_workflow_runs.sole)
+          post run_seo_workflows_path, params: provider_run_params("M4").merge(approved: "0", return_to: "section")
+          assert_redirected_to visibility_local_services_ads_path(anchor: "workflow-controls-M4")
+          post run_seo_workflows_path, params: provider_run_params("M4").merge(period: "2000-01-01")
+        end
+        post schedule_seo_workflows_path, params: { template: "M4", enabled: "1" }
+        assert_empty @site.seo_workflow_schedules
+
+        approval = provider_run_params("M4")
+        assert_enqueued_jobs(1, only: SeoWorkflowCollectionJob) do
+          post run_seo_workflows_path, params: approval
+        end
+        with_environment(lsa_environment.merge("LOCALSEODATA_LSA_KEYWORD" => "different search")) do
+          perform_enqueued_jobs(only: SeoWorkflowCollectionJob)
+        end
+        assert_empty @requests
+        assert_empty @site.source_snapshots
+      end
+    end
+  end
+
   test "M4 collects dedicated weekly scans through run-now and scheduling and links comparable evidence" do
     with_environment(lsa_environment) do
       travel_to Time.utc(2026, 6, 1, 10) do
-        get seo_workflows_path
-        assert_select "button", text: "Run now with provider", count: 1
-        assert_select "button", text: "Enable paid schedule", count: 1
-        assert_select "p", text: /One dedicated scan per week uses 2 provider credits/
+        get visibility_local_services_ads_path
+        assert_select "input[type=submit][value='Collect with provider']", count: 1
+        assert_select "input[type=submit][value='Enable paid schedule']", count: 1
+        assert_select "p", text: /Two credits for one Local Services Ads sample/
         first = [lsa_row(1, "Market leader", "01225 900001"),
           lsa_row(2, @site.name, "01225-900010"), lsa_row(3, "Earlier rival", "01225 900003")]
         stub_provider_http(lsa_response(first)) do
-          perform_enqueued_jobs(only: SeoWorkflowCollectionJob) { post run_seo_workflows_path, params: { template: "M4" } }
+          perform_enqueued_jobs(only: SeoWorkflowCollectionJob) { post run_seo_workflows_path, params: provider_run_params("M4") }
         end
         assert_redirected_to seo_workflows_path
-        post schedule_seo_workflows_path, params: { template: "M4", enabled: "1" }
+        post schedule_seo_workflows_path, params: provider_schedule_params("M4")
       end
       travel_to Time.utc(2026, 6, 8, 10) do
         second = [lsa_row(1, "Market leader", "01225 900001"), lsa_row(2, "Earlier rival", "01225 900003"),
@@ -775,7 +801,7 @@ class SeoLiveProvidersTest < ActionDispatch::IntegrationTest
     with_environment(lsa_environment) do
       travel_to Time.utc(2026, 6, 1, 10) do
         stub_provider_http(lsa_response([], market: "Other market")) do
-          2.times { perform_enqueued_jobs(only: SeoWorkflowCollectionJob) { post run_seo_workflows_path, params: { template: "M4" } } }
+          2.times { perform_enqueued_jobs(only: SeoWorkflowCollectionJob) { post run_seo_workflows_path, params: provider_run_params("M4") } }
         end
         assert_equal 1, @requests.size
         run = @site.seo_workflow_runs.sole
@@ -786,7 +812,7 @@ class SeoLiveProvidersTest < ActionDispatch::IntegrationTest
       travel_to Time.utc(2026, 6, 8, 10) do
         rows = [lsa_row(1, @site.name, "01225 900010"), lsa_row(3, @site.name, "01225-900010")]
         stub_provider_http(lsa_response(rows)) do
-          perform_enqueued_jobs(only: SeoWorkflowCollectionJob) { post run_seo_workflows_path, params: { template: "M4" } }
+          perform_enqueued_jobs(only: SeoWorkflowCollectionJob) { post run_seo_workflows_path, params: provider_run_params("M4") }
         end
         get seo_workflow_path(@site.seo_workflow_runs.order(:period_on).last)
         assert_select "li", text: /Multiple returned rows matched/
@@ -794,7 +820,7 @@ class SeoLiveProvidersTest < ActionDispatch::IntegrationTest
       end
       travel_to Time.utc(2026, 6, 15, 10) do
         stub_provider_http(lsa_response([])) do
-          perform_enqueued_jobs(only: SeoWorkflowCollectionJob) { post run_seo_workflows_path, params: { template: "M4" } }
+          perform_enqueued_jobs(only: SeoWorkflowCollectionJob) { post run_seo_workflows_path, params: provider_run_params("M4") }
         end
         get seo_workflow_path(@site.seo_workflow_runs.order(:period_on).last)
         assert_select "li", text: /The provider returned no ads in this sample/
@@ -811,15 +837,15 @@ class SeoLiveProvidersTest < ActionDispatch::IntegrationTest
       "categories" => ["Heating", "Plumber"], "hours" => { "Monday" => "Open 9-5" } }
     with_environment(env) do
       travel_to Time.utc(2026, 6, 1, 10) do
-        get setup_seo_workflows_path(anchor: "M3")
-        assert_select "#M3", text: /Live collection configured/
+        get local_business_profile_path
+        assert_select "#workflow-controls-M3 p", text: /Local SEO Data/
         stub_provider_http(profile_response(baseline)) do
-          perform_enqueued_jobs(only: SeoWorkflowCollectionJob) { post run_seo_workflows_path, params: { template: "M3" } }
+          perform_enqueued_jobs(only: SeoWorkflowCollectionJob) { post run_seo_workflows_path, params: provider_run_params("M3") }
         end
         get seo_workflow_path(@site.seo_workflow_runs.sole)
         assert_select "li", text: /This sample establishes a baseline/
         assert_equal "complete", SeoWorkflowNotification.sole.kind
-        post schedule_seo_workflows_path, params: { template: "M3", enabled: "1" }
+        post schedule_seo_workflows_path, params: provider_schedule_params("M3")
       end
       travel_to Time.utc(2026, 6, 2, 10) do
         changed = baseline.except("address").merge("name" => "New Fixture Name", "phone" => nil,
@@ -882,18 +908,18 @@ class SeoLiveProvidersTest < ActionDispatch::IntegrationTest
 
     with_environment(env) do
       travel_to Time.utc(2026, 6, 1, 10) do
-        get setup_seo_workflows_path
-        assert_select "#M3", text: /Live collection configured · DataForSEO/
+        get local_business_profile_path
+        assert_select "#workflow-controls-M3 p", text: /DataForSEO/
         stub_provider_http(responder) do
           2.times do
-            perform_enqueued_jobs(only: SeoWorkflowCollectionJob) { post run_seo_workflows_path, params: { template: "M3" } }
+            perform_enqueued_jobs(only: SeoWorkflowCollectionJob) { post run_seo_workflows_path, params: provider_run_params("M3") }
           end
         end
         assert_equal 1, @requests.size
         assert Tracking::DataForSeoBudget.daily_full?(Time.current)
         get seo_workflow_path(@site.seo_workflow_runs.sole)
         assert_select "li", text: /DataForSEO.*Checked 6 of 6.*establishes a baseline/
-        post schedule_seo_workflows_path, params: { template: "M3", enabled: "1" }
+        post schedule_seo_workflows_path, params: provider_schedule_params("M3")
       end
       travel_to Time.utc(2026, 6, 2, 10) do
         profile.merge!("url" => "https://updated.example", "phone" => nil)
@@ -965,13 +991,14 @@ class SeoLiveProvidersTest < ActionDispatch::IntegrationTest
       travel_to Time.utc(2026, 6, 15, 10) do
         stub_provider_http(responder) do
           2.times do
-            perform_enqueued_jobs(only: SeoWorkflowCollectionJob) { post run_seo_workflows_path, params: { template: "M2" } }
+            perform_enqueued_jobs(only: SeoWorkflowCollectionJob) { post run_seo_workflows_path, params: provider_run_params("M2") }
           end
           snapshot = @site.source_snapshots.sole
           report = @site.seo_workflow_runs.sole
           assert_equal "submitted", snapshot.metrics.fetch("state")
-          get setup_seo_workflows_path
-          assert_select "#M2", text: /Live collection configured · DataForSEO.*Awaiting provider results/
+          get local_reviews_path
+          assert_select "main p", text: /Awaiting provider results/
+          assert_select "#workflow-controls-M2 p", text: /DataForSEO/
           get seo_workflow_path(report)
           assert_select "p", text: /Awaiting provider results/
           get source_snapshot_path(snapshot)
@@ -1369,7 +1396,8 @@ class SeoLiveProvidersTest < ActionDispatch::IntegrationTest
       end
       patch route, params: approval
       follow_redirect!
-      assert_select "#M5", text: /Next collection.*2026-08-01/
+      get visibility_ai_path
+      assert_select "main p", text: /Next collection.*2026-08-01/
       assert_empty @site.source_snapshots
 
       travel_to Time.utc(2026, 8, 1, 7, 59)
@@ -1441,7 +1469,8 @@ class SeoLiveProvidersTest < ActionDispatch::IntegrationTest
       assert_equal 2, cycle.metrics.fetch("samples").count
       patch pause_ai_visibility_schedule_seo_workflows_path
       follow_redirect!
-      assert_select "#M5", text: /Monthly monitoring is paused/
+      get visibility_ai_path
+      assert_select "main p", text: /Monthly monitoring is paused/
       stub_provider_http(->(*) { flunk("Paused plan attempted a provider request") }) do
         cycle.metrics.fetch("samples").each_value { |id| SeoAiVisibilitySampleJob.perform_now(id, @user.id) }
       end
@@ -1554,8 +1583,8 @@ class SeoLiveProvidersTest < ActionDispatch::IntegrationTest
         end
         fields = { review_reference: "selected", grant: connection.grant_revision }
         stub_provider_http(responder) do
-          get setup_seo_workflows_path
-          assert_select "#E2 button", text: "Choose an unanswered Google review"
+          get local_reviews_path
+          assert_select "#review-replies button", text: "Choose an unanswered Google review"
           post inspect_live_business_profile_path
           assert_select "li", text: /selected.*Unanswered.*Draft reply/
           assert_select "li", text: /replied.*Replied/ do
@@ -1636,6 +1665,15 @@ class SeoLiveProvidersTest < ActionDispatch::IntegrationTest
   end
 
   private
+
+  def provider_run_params(key)
+    template = SeoWorkflows::Catalogue.fetch(key)
+    provider_schedule_params(key).except(:enabled).merge(mode: "provider", period: SeoWorkflows::TaskState.new(@site).period(template).iso8601)
+  end
+
+  def provider_schedule_params(key)
+    { template: key, enabled: "1", approved: "1", revision: LocalSeoData::Collection.approval_details(@site, key).revision }
+  end
 
   def m5_environment
     {

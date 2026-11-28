@@ -1,0 +1,7 @@
+<%= render "shared/section_links", label: "Visibility sections", links: [
+  ["Rankings", rankings_path(device: device), active == :rankings, :rankings],
+  ["Google Maps", visibility_maps_path(rank_device: device), active == :maps, :map_pin],
+  ["AI visibility", visibility_ai_path, active == :ai, :sparkles],
+  ["Local Services Ads", visibility_local_services_ads_path, active == :ads, :target],
+  ["Competitors", visibility_competitors_path, active == :competitors, :layers]
+] %>

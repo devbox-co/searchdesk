@@ -1,0 +1,3 @@
+<p class="seo-schedule-state">
+  <%= template.cadence == :on_demand ? "On demand" : "#{template.cadence.to_s.humanize} · #{state.schedule_label(template)}" %>
+</p>

@@ -1,0 +1,6 @@
+<%= render "shared/section_links", label: "Website sections", links: [
+  ["Site audit", site_audit_path, active == :audit, :audit],
+  ["Content and schema", website_content_path, active == :content, :code],
+  ["Competing pages", competing_pages_path, active == :competing, :layers],
+  *(workspace_owner? ? [["Prospect audits", prospect_audits_path, active == :prospects, :search]] : [])
+] %>

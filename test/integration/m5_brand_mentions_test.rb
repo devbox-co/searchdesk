@@ -21,6 +21,8 @@ class M5BrandMentionsTest < ActionDispatch::IntegrationTest
 
   test "owners save site-specific aliases without provider work, and other accounts cannot change them" do
     get setup_seo_workflows_path
+    assert_select "#M5 a#m5-brand-mentions[href=?]", visibility_ai_path(anchor: "m5-brand-mentions")
+    get visibility_ai_path
     assert_select "#m5-brand-mentions textarea[name=aliases]"
     assert_no_enqueued_jobs { set_aliases("Bright Wells Heating\r\nBright-Wells\nBRIGHT WELLS\n") }
     assert_redirected_to setup_seo_workflows_path(anchor: "m5-brand-mentions")
@@ -41,7 +43,7 @@ class M5BrandMentionsTest < ActionDispatch::IntegrationTest
 
     post login_path, params: { session: { email: @owner.email, password: "fixture-m5-password" } }
     @membership.update!(role: "viewer")
-    get setup_seo_workflows_path
+    get visibility_ai_path
     assert_select "#m5-brand-mentions textarea", false
     set_aliases("")
     assert_response :forbidden

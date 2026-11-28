@@ -1,0 +1,9 @@
+<% if run %>
+  <% label = SeoWorkflows::SetupGuide.result_status(current_site, run) %>
+  <p class="seo-result-summary">
+    <strong class="seo-status <%= "seo-status-review" if run.effective_status == "awaiting_approval" %>"><%= label %></strong>
+    <time datetime="<%= run.period_on.iso8601 %>">Through <%= compact_date(run.period_on) %></time>
+  </p>
+<% else %>
+  <p class="seo-result-summary seo-result-empty"><%= ui_icon(:file_text, size: 15) %> No saved result yet</p>
+<% end %>

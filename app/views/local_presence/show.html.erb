@@ -1,0 +1,35 @@
+<% content_for :title, "Local presence" %>
+<div class="seo-tools">
+  <%= render "shared/seo_page_header", title: "Local presence", icon: :building,
+    context: current_site.location,
+    description: "Manage what customers see in reviews, on your Google listing and in local directories." %>
+  <%= render "links", active: :summary %>
+  <div class="seo-work-list">
+    <section class="seo-work-row">
+      <%= render "shared/seo_card_heading", title: "Reviews", icon: :message,
+        description: "Check ratings, read recurring themes or prepare a Google review reply." %>
+      <%= render "seo_tools/run_summary", run: @latest_runs["M2"] %>
+      <div class="seo-index-actions">
+        <%= seo_action("Review trends and replies", local_reviews_path, icon: :chevron_right) %>
+        <%= link_to "Reply to reviews", local_reviews_path(anchor: "review-replies"), class: "seo-quiet-link" %>
+      </div>
+    </section>
+    <section class="seo-work-row">
+      <%= render "shared/seo_card_heading", title: "Business Profile", icon: :building,
+        description: "Check changes to your Google listing or prepare a post." %>
+      <%= render "seo_tools/run_summary", run: @latest_runs["M3"] %>
+      <div class="seo-index-actions">
+        <%= seo_action("Open profile changes and posts", local_business_profile_path, icon: :chevron_right) %>
+        <%= link_to "Posts", local_business_profile_path(anchor: "profile-posts"), class: "seo-quiet-link" %>
+      </div>
+    </section>
+    <section class="seo-work-row">
+      <%= render "shared/seo_card_heading", title: "Citations", icon: :list,
+        description: "Track directory fixes and check for confirmation in a follow-up audit." %>
+      <p class="seo-result-summary"><strong class="seo-status"><%= pluralize(@open_citations, "open citation fix") %></strong></p>
+      <div class="seo-index-actions">
+        <%= seo_action("Open citation checklist", citation_checklist_seo_workflows_path, icon: :chevron_right) %>
+      </div>
+    </section>
+  </div>
+</div>

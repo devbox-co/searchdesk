@@ -1,13 +1,19 @@
 <div class="integration-services">
   <% entries.each do |entry| %>
     <% state = integration_state(entry) %>
-    <article class="integration-service">
-      <%= link_to integration_path(entry.key), class: "service" do %>
-        <h3 class="service-name"><%= entry.name %></h3><%= integration_badge(state) %>
+    <article class="integration-service" data-integration="<%= entry.key %>">
+      <div class="integration-service-description">
+        <h3 class="service-name"><%= link_to entry.name, integration_path(entry.key), class: "service" %></h3>
+        <p><%= entry.description %></p>
+      </div>
+      <div class="integration-service-state">
+        <%= integration_badge(state) %>
+        <% unless entry.mode == "Planned" %><small class="integration-status-detail"><%= state[:detail] %></small><% end %>
+        <%= render "imported_reports", state: state %>
+      </div>
+      <% if (settings = integration_settings_link(entry, state)) %>
+        <div class="integration-service-action"><%= seo_action(*settings, icon: :settings) %></div>
       <% end %>
-      <p><%= entry.description %></p>
-      <% unless entry.mode == "Planned" %><small><%= state[:detail] %></small><% end %>
-      <%= render "imported_reports", state: state %>
     </article>
   <% end %>
 </div>

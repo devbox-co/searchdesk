@@ -1,12 +1,14 @@
-<% content_for :title, "SEO workflows" %>
+<% content_for :title, "Workflow readiness" %>
+<% content_for :head do %><%= stylesheet_link_tag "/seo-work.css", "data-turbo-track": "reload" %><% end %>
 <div class="seo-workflows">
   <header class="seo-page-heading">
     <div>
       <p class="seo-site-context"><%= ui_icon(:map_pin, size: 16) %> <%= current_site.name %> · <%= current_site.location %></p>
-      <h1>SEO workflows</h1>
+      <h1>Workflow readiness</h1>
       <p>Find the data you need, review what changed and decide what to work on.</p>
     </div>
     <div class="schedule-actions">
+      <%= seo_action("All SEO tools", seo_tools_path, icon: :layers, primary: true) %>
       <%= link_to rank_icon_text(:calendar, "View schedules"), schedules_path, class: "button" %>
       <%= link_to rank_icon_text(:settings, "Workflow setup"), setup_seo_workflows_path, class: "button" %>
     </div>
@@ -21,6 +23,12 @@
     <% if health == :offline %><%= link_to "Check worker status", schedules_path %><% end %>
   </div>
 
+  <% if @work.next_steps.any? %>
+    <section class="seo-queue" aria-labelledby="workflow-next-heading">
+      <h2 id="workflow-next-heading">Next up</h2>
+      <%= render "review_list", items: @work.next_steps, show_totals: false %>
+    </section>
+  <% end %>
   <div class="seo-workflow-steps">
     <section class="seo-workflow-step seo-stage--collect" id="collect" aria-labelledby="collect-heading" tabindex="-1">
       <div class="seo-step-heading"><span class="seo-stage-icon"><%= ui_icon(:integrations, size: 23) %></span>

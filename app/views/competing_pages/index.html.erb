@@ -1,11 +1,9 @@
 <% content_for :title, "Competing pages" %>
 <div class="cp-view">
-  <%= link_to rank_icon_text(:arrow_left, "Actions"), actions_path(keyword_id: @keyword&.id), class: "rank-back" %>
-  <header class="cp-heading">
-    <p class="eyebrow"><%= current_site.name %></p>
-    <h1>Competing pages</h1>
-    <p>Find searches where two of your pages take turns appearing most often on Google. Start with repeated changes where clicks have also fallen.</p>
-  </header>
+  <%= render "shared/seo_page_header", title: "Competing pages", icon: :layers,
+    description: "Find tracked searches where two of your pages take turns appearing on Google. Review repeated switches with falling clicks first.",
+    actions: seo_action("Back to Actions", actions_path(keyword_id: @keyword&.id), icon: :arrow_left) %>
+  <%= render "website/links", active: :competing %>
   <% if @keywords.any? %>
     <%= form_with url: competing_pages_path, method: :get, class: "filter cp-filter" do %>
       <label>Keyword <%= select_tag :keyword_id, options_for_select([["All tracked keywords", ""]] + @keywords.map { |k| [k.phrase, k.id] }, @keyword&.id) %></label>

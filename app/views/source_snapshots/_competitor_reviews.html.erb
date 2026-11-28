@@ -5,15 +5,17 @@
 <% if fields["state"] == "captured" %>
   <p><%= fields.fetch("reviews_sampled") %> of <%= fields.fetch("reviews_reported") %> reported reviews sampled.</p>
   <p><%= SeoWorkflows::CompetitorReviews.comparison(sample) %></p>
-  <table>
-    <thead><tr><th scope="col">Week ending</th><th scope="col">New reviews in sample</th><th scope="col">Average rating</th><th scope="col">Coverage</th></tr></thead>
-    <tbody>
-      <% fields.fetch("records").each do |week| %>
-        <tr><td><%= week.fetch("week_ending") %></td><td><%= week.fetch("new_reviews") %></td><td><%= week["average_rating"] || "Unavailable" %></td>
-          <td><%= week.fetch("complete_coverage") ? "Complete" : "Partial" %></td></tr>
-      <% end %>
-    </tbody>
-  </table>
+  <div class="evidence-table-scroll" role="region" aria-label="Weekly review sample" tabindex="0">
+    <table>
+      <thead><tr><th scope="col">Week ending</th><th scope="col">New reviews in sample</th><th scope="col">Average rating</th><th scope="col">Coverage</th></tr></thead>
+      <tbody>
+        <% fields.fetch("records").each do |week| %>
+          <tr><td><%= week.fetch("week_ending") %></td><td><%= week.fetch("new_reviews") %></td><td><%= week["average_rating"] || "Unavailable" %></td>
+            <td><%= week.fetch("complete_coverage") ? "Complete" : "Partial" %></td></tr>
+        <% end %>
+      </tbody>
+    </table>
+  </div>
 <% elsif fields["state"].in?(%w[queued collecting submitted]) %>
   <p><%= link_to "Check sample progress", source_snapshot_path(sample), class: "button" %></p>
 <% elsif fields["state"] == "unconfirmed" %>

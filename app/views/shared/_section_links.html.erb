@@ -1,0 +1,7 @@
+<nav class="seo-section-links" aria-label="<%= label %>">
+  <% links.each do |text, path, active, icon| %>
+    <%= link_to path, aria: { current: ("page" if active) } do %>
+      <% if icon %><%= ui_icon(icon, size: 16) %><% end %><span><%= text %></span>
+    <% end %>
+  <% end %>
+</nav>

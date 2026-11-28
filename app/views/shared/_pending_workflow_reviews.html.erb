@@ -1,0 +1,21 @@
+<% if runs.present? %>
+  <section class="seo-pending-reviews" id="workflow-approvals" tabindex="-1" aria-labelledby="workflow-reviews-heading">
+    <div class="seo-approval-heading">
+      <h2 id="workflow-reviews-heading"><%= ui_icon(:actions, size: 19) %> Needs your approval</h2>
+      <% if compact %><%= link_to "View all approvals", actions_path(anchor: "workflow-approvals"), class: "seo-quiet-link" %><% end %>
+    </div>
+    <ul class="seo-approval-list" role="list">
+      <% runs.each do |run| %>
+        <li>
+          <%= link_to seo_workflow_path(run), class: "seo-approval-link",
+            aria: { label: "Review #{run.template.name}, #{compact_date(run.period_on)}" } do %>
+            <%= ui_icon(SeoToolsHelper::WORKFLOW_ICONS.fetch(run.template_key), size: 17) %>
+            <span class="seo-approval-title"><%= run.template.name %></span>
+            <time datetime="<%= run.period_on.iso8601 %>"><%= compact_date(run.period_on) %></time>
+            <%= ui_icon(:chevron_right, size: 16) %>
+          <% end %>
+        </li>
+      <% end %>
+    </ul>
+  </section>
+<% end %>

@@ -1,4 +1,4 @@
-<%= link_to "← E4 Workflow setup", setup_seo_workflows_path(anchor: "E4"), class: "back" %>
+<%= link_to "Back to page comparisons", website_content_path(anchor: "page-comparison"), class: "back" %>
 <p><%= SeoWorkflows::PageComparison.status_text(comparison) %></p>
 <% if (coverage = SeoWorkflows::PageComparison.render_coverage(comparison)) %>
   <p><%= coverage %></p>
@@ -22,7 +22,7 @@
         <p>This saved comparison covers the HTTP source.</p>
       <% end %>
       <% if page["fields"] || rendered %>
-        <div class="evidence-table-scroll">
+        <div class="evidence-table-scroll" role="region" aria-label="<%= label %> comparison metrics" tabindex="0">
           <table class="page-comparison-table">
             <thead>
               <tr><th scope="col">Signal</th><th scope="col">HTTP source</th>

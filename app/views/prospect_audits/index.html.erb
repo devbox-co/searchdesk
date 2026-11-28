@@ -1,29 +1,29 @@
-<% content_for :title, "Live prospect audits" %>
-<div class="schedule-view">
-  <header class="rank-heading schedule-page-heading">
-    <div>
-      <%= link_to "All SEO tasks", seo_workflows_path, class: "back" %>
-      <h1>Live prospect audits</h1>
-      <p class="rank-intro">Private sales preparation for <%= current_site.name %>.</p>
-    </div>
-    <%= link_to "New prospect audit", new_prospect_audit_path, class: "button solid" %>
-  </header>
-  <section class="schedule-section">
-    <h2>Recent prospect audits</h2>
+<% content_for :title, "Prospect audits" %>
+<div class="seo-tools">
+  <%= render "shared/seo_page_header", title: "Prospect audits", icon: :search,
+    description: "Review a prospect’s public website and keep the findings private to this workspace.",
+    actions: seo_action("New prospect audit", new_prospect_audit_path, icon: :plus, primary: true) %>
+  <%= render "website/links", active: :prospects %>
+  <section class="card seo-subject-card" aria-labelledby="recent-prospect-audits">
+    <%= render "shared/seo_card_heading", title: "Recent prospect audits", icon: :file_text, id: "recent-prospect-audits" %>
     <% if @audits.empty? %>
-      <p>No prospect audits yet.</p>
+      <p class="seo-card-description">No prospect audits yet. Start with a business name, website, market and search term.</p>
     <% else %>
-      <ul class="schedule-list" role="list">
+      <ul class="schedule-list seo-prospect-list" role="list">
         <% @audits.each do |audit| %>
           <li class="schedule-row">
             <div class="schedule-identity">
               <h3><%= link_to audit.business_name, prospect_audit_path(audit) %></h3>
-              <p><%= audit.target_host %> · <%= audit.market %> · <%= audit.requested_on %></p>
+              <p><%= audit.target_host %> · <%= audit.market %> · <%= compact_date(audit.requested_on) %></p>
             </div>
-            <p>Website · <%= audit.website_status.humanize %></p>
+            <span class="seo-status">Website · <%= audit.website_status.humanize %></span>
           </li>
         <% end %>
       </ul>
     <% end %>
   </section>
+  <%= render "seo_workflows/subject_controls", key: "P1", title: "Audit from an evidence file",
+    description: "Import prospect observations and use them to generate a private report.",
+    entry_action: seo_action("Import prospect evidence", workflow_import_path("prospect", key: "P1"), icon: :upload) %>
+  <%= seo_action("All SEO tools", seo_tools_path, icon: :arrow_left) %>
 </div>

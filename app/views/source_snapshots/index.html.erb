@@ -1,24 +1,83 @@
 <% content_for :title, "Source evidence" %>
-<div class="hero">
-  <div><p class="eyebrow"><%= current_site.name %></p><h1>Source evidence</h1>
-    <p>Browse dated reports with their original measurement scope. Your watchlist tracks daily organic ranks separately.</p></div>
-  <% if can_manage_site? %><%= link_to "Import project records", new_project_import_path, class: "button solid" %><% end %>
-</div>
-<%= form_with url: source_snapshots_path, method: :get, class: "filter" do |f| %>
-  <% if @imports_only %><%= hidden_field_tag :origin, "imported" %><span>Imported reports only</span><% end %>
-  <label>Source <%= select_tag :provider, options_for_select([["All sources", ""]] + @providers, params[:provider]) %></label>
-  <label>Keyword <%= f.text_field :keyword, value: params[:keyword], placeholder: "Exact phrase" %></label>
-  <label>Search evidence <%= f.search_field :q, value: params[:q] %></label>
-  <%= f.submit "Filter", class: "button" %><%= link_to "Clear", source_snapshots_path %>
-<% end %>
-<% if @records.empty? %>
-  <div class="empty"><h2>No source records in this view</h2><p>Import a dated report or change your filters.</p></div>
-<% else %>
-  <% @records.each do |record| %>
-    <article class="card action"><p class="eyebrow"><%= record.provider %> · <%= compact_date(record.observed_on) %></p>
-      <h2><%= link_to record.title, source_snapshot_path(record) %></h2>
-      <p><%= truncate(record.scope, length: 240) %></p>
-      <% if record.keyword.present? %><small>Keyword · <%= record.keyword %></small><% end %>
-    </article>
+<% filters = evidence_filters %>
+<% clear_path = source_snapshots_path(filters.slice("origin")) %>
+<% actions = capture do %>
+  <% if can_manage_site? %><%= seo_action("Import project records", new_project_import_path, icon: :upload) %><% end %>
+  <% if workspace_owner? %>
+    <details class="evidence-tools">
+      <summary>Evidence tools</summary>
+      <%= seo_jump_links("Evidence tools", [
+        ["Import or export evidence", seo_workflows_path(evidence_tools: "1", anchor: "workflow-evidence"), :upload],
+        ["Local SEO Brain refresh queue", brain_refresh_queue_seo_workflows_path, :calendar]
+      ]) %>
+    </details>
   <% end %>
-<% end %><%= render "shared/project_pages" %>
+<% end %>
+<div class="source-evidence-page">
+  <%= render "shared/seo_page_header", title: "Source evidence", icon: :evidence,
+    description: "Find saved reports by source, keyword or what they measured.",
+    actions: actions.presence %>
+
+  <% if @imports_only %>
+    <div class="evidence-archive">
+      <p><strong>Imported reports only.</strong> Search Console, Google Analytics and Semrush archives.</p>
+      <%= link_to "Browse all evidence", source_snapshots_path, class: "seo-quiet-link" %>
+    </div>
+  <% end %>
+
+  <%= form_with url: source_snapshots_path, method: :get, class: "evidence-filters",
+    html: { role: "search", aria: { label: "Find source evidence" } } do |form| %>
+    <% if @imports_only %><%= hidden_field_tag :origin, "imported" %><% end %>
+    <div class="evidence-query">
+      <%= form.label :q, "Search evidence" %>
+      <%= form.search_field :q, value: params[:q], placeholder: "Title, scope or record ID" %>
+    </div>
+    <div>
+      <%= label_tag :provider, "Source" %>
+      <%= select_tag :provider, options_for_select([["All sources", ""]] +
+        @providers.map { |provider| [evidence_source_name(provider), provider] }, params[:provider]) %>
+    </div>
+    <div>
+      <%= form.label :keyword, "Keyword" %>
+      <%= form.text_field :keyword, value: params[:keyword], placeholder: "Exact phrase" %>
+    </div>
+    <%= form.submit "Filter", class: "button" %>
+  <% end %>
+
+  <div class="evidence-results">
+    <p role="status"><%= pluralize(@records.size, "record") %><%= " on this page" if @page > 1 || @more %></p>
+    <% if filters.except("origin", "page").present? %><%= link_to "Clear filters", clear_path, class: "seo-quiet-link" %><% end %>
+  </div>
+
+  <% if @records.empty? %>
+    <div class="empty">
+      <h2>No source records in this view</h2>
+      <% if filters.except("origin", "page").present? %>
+        <p>Try another search or clear the filters.</p>
+      <% elsif @page > 1 %>
+        <p>Use the page links to return to earlier results.</p>
+      <% elsif can_manage_site? %>
+        <p>Import a dated report to add evidence for this site.</p>
+      <% else %>
+        <p>Saved reports will appear here when they are available for this site.</p>
+      <% end %>
+    </div>
+  <% else %>
+    <div class="evidence-list">
+      <% @records.each do |record| %>
+        <article class="evidence-row">
+          <div class="evidence-row-meta">
+            <%= time_tag record.observed_on, compact_date(record.observed_on) %>
+            <span><%= evidence_source_name(record.provider) %></span>
+          </div>
+          <div>
+            <h2><%= link_to record.title, source_snapshot_path(record, filters) %></h2>
+            <p><%= truncate(record.scope, length: 240) %></p>
+            <% if record.keyword.present? %><p class="evidence-keyword">Keyword <strong><%= record.keyword %></strong></p><% end %>
+          </div>
+        </article>
+      <% end %>
+    </div>
+  <% end %>
+  <%= render "shared/project_pages" %>
+</div>

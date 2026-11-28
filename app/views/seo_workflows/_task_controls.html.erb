@@ -1,0 +1,37 @@
+<% if template.available? && workspace_owner? %>
+  <% key = template.key; collection = state.collection(key); enabled = state.scheduled.include?(key) %>
+  <% submit_data = context.present? ? { turbo: false } : {} %>
+  <div class="schedule-actions seo-workflow-controls">
+    <% label = case key
+      when "P1" then "Run from imported evidence"
+      when "E1", "E2", "E4" then "Prepare draft from saved evidence"
+      else "Generate report from saved evidence"
+    end %>
+    <%= button_to(label, run_seo_workflows_path,
+      params: context.merge(template: key, mode: "saved"), form: { data: submit_data }, class: "button solid") %>
+    <% if template.cadence != :on_demand && (enabled || !state.paid_schedule?(key)) %>
+      <%= button_to(enabled ? "Pause schedule" : "Enable schedule", schedule_seo_workflows_path,
+        params: context.merge(template: key, enabled: enabled ? "0" : "1"), form: { data: submit_data }, class: "button") %>
+    <% end %>
+    <% if collection %>
+      <details class="seo-collection-controls seo-disclosure">
+        <summary>Provider collection</summary>
+        <p><strong><%= collection.provider %></strong> · <%= collection.scope %></p>
+        <p><%= collection.cost %> Subject to the existing site and account limits.</p>
+        <%= form_with url: run_seo_workflows_path, data: submit_data do |form| %>
+          <%= render "seo_workflows/return_fields", context: context.merge(template: key, mode: "provider",
+            revision: collection.revision, period: state.period(template).iso8601) %>
+          <label><%= check_box_tag :approved, "1", false, id: nil, required: true %> Approve one billable collection</label>
+          <%= form.submit "Collect with provider", class: "button" %>
+        <% end %>
+        <% if !enabled && state.paid_schedule?(key) %>
+          <%= form_with url: schedule_seo_workflows_path, data: submit_data do |form| %>
+            <%= render "seo_workflows/return_fields", context: context.merge(template: key, enabled: "1", revision: collection.revision) %>
+            <label><%= check_box_tag :approved, "1", false, id: nil, required: true %> Approve recurring provider charges</label>
+            <%= form.submit "Enable paid schedule", class: "button" %>
+          <% end %>
+        <% end %>
+      </details>
+    <% end %>
+  </div>
+<% end %>

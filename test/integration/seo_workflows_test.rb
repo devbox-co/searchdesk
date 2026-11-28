@@ -11,13 +11,14 @@ class SeoWorkflowsTest < ActionDispatch::IntegrationTest
     post login_path, params: { session: { email: @user.email, password: "long-seo-test-password" } }
   end
 
-  test "owner opens task catalogue from schedules and automation publishes one result per period" do
+  test "owner opens task activity from schedules and automation publishes one result per period" do
     travel_to Time.utc(2026, 6, 1, 7, 15) do
       DemoSiteSetup.call(@site.tap { |site| site.update!(tracking_mode: "demo") })
       get schedules_path
-      assert_select "a[href=?]", seo_workflows_path, text: "SEO tasks"
+      assert_select "a[href=?]", seo_workflows_path, text: "Task activity and evidence"
       get seo_workflows_path
-      assert_select ".schedule-row", count: 15
+      assert_select ".seo-legacy-links li", count: 15
+      assert_select ".seo-legacy-links form", count: 0
 
       post schedule_seo_workflows_path, params: { template: "M1", enabled: "1" }
       assert_redirected_to seo_workflows_path
@@ -514,7 +515,7 @@ new.example,,missing,3,,,
     get setup_seo_workflows_path
     assert_response :success
     assert_select ".workflow-guide-task", count: 15
-    assert_select "#M3", text: /Setup or evidence needed.*baseline/m
+    assert_select "#M3", text: /Required inputs.*baseline/m
     assert_select "#M3 a[href=?]", seo_workflows_path(evidence: "profile_fields", anchor: "workflow-evidence")
     get seo_workflows_path(evidence: "profile_fields")
     assert_select "details[open] option[selected][value=profile_fields]"

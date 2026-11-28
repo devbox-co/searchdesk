@@ -1,0 +1,41 @@
+<% content_for :title, "Business Profile" %>
+<div class="seo-tools">
+  <%= render "shared/seo_page_header", title: "Business Profile", icon: :building,
+    description: "Review changes to your Google listing and prepare posts for the verified location." %>
+  <%= render "links", active: :profile %>
+  <%= seo_jump_links("Business Profile on this page", [["Posts", "#profile-posts", :file_text], ["Change history", "#profile-history", :calendar]]) %>
+  <section class="card seo-subject-card" id="profile-changes" tabindex="-1" aria-labelledby="profile-changes-heading">
+    <%= render "shared/seo_card_heading", title: "Profile changes", icon: :audit, id: "profile-changes-heading" %>
+    <%= render "seo_tools/run_summary", run: @history.first %>
+    <div class="seo-tool-links">
+      <% if @history.first %>
+        <%= seo_action("View latest profile changes", seo_workflow_path(@history.first), primary: true) %>
+      <% else %>
+        <%= seo_action("Preview saved profile readings", evidence_preview_seo_workflows_path(template: "M3"), primary: true) %>
+      <% end %>
+      <% if workspace_owner? %>
+        <%= seo_action("Import Business Profile JSON", business_profile_json_seo_workflows_path, icon: :upload) %>
+        <%= seo_action("Import profile fields", workflow_import_path("profile_fields", key: "M3"), icon: :upload) %>
+      <% end %>
+      <%= seo_action("Monitoring settings", "#workflow-controls-M3", icon: :settings) %>
+    </div>
+    <%= render "seo_workflows/profile_edit_approval", baseline: @baseline, context: workflow_section_params("M3") if workspace_owner? %>
+  </section>
+  <section class="card seo-subject-card" id="profile-posts" tabindex="-1" aria-labelledby="profile-posts-heading">
+    <%= render "shared/seo_card_heading", title: "Posts", icon: :file_text, id: "profile-posts-heading" %>
+    <%= render "seo_tools/run_summary", run: @posts.first %>
+    <div class="seo-tool-links">
+      <% if @posts.first %><%= seo_action("Open latest post draft", seo_workflow_path(@posts.first), primary: true) %><% end %>
+      <% if workspace_owner? %>
+        <%= seo_action("Import a post brief", workflow_import_path("post_brief", key: "E1"), icon: :upload, primary: @posts.empty?) %>
+        <% if BusinessProfileConnection.allowed_for?(current_site) %><%= seo_action("Manage Google connection", business_profile_path, icon: :integrations) %><% end %>
+      <% end %>
+      <%= seo_action("Post draft settings", "#workflow-controls-E1", icon: :settings) %>
+      <%= link_to "Post history", "#post-history", class: "seo-quiet-link" if @posts.any? %>
+    </div>
+  </section>
+  <%= render "seo_tools/history", id: "profile-history", title: "Change history", runs: @history %>
+  <%= render "seo_tools/history", id: "post-history", title: "Post history", runs: @posts if @posts.any? %>
+  <%= render "seo_workflows/subject_controls", key: "M3", title: "Profile monitoring controls" %>
+  <%= render "seo_workflows/subject_controls", key: "E1", title: "Post draft controls" %>
+</div>

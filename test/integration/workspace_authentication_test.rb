@@ -16,6 +16,11 @@ class WorkspaceAuthenticationTest < ActionDispatch::IntegrationTest
     user = User.find_by!(email: "owner@example.org")
     assert user.memberships.sole.owner?
     assert_empty user.workspaces.sole.sites
+    follow_redirect!
+    assert_select "fieldset legend", text: "Ranking source"
+    assert_select 'input[type="radio"][name="site[tracking_mode]"]', count: 3
+    assert_select 'input[name="site[tracking_mode]"][value="manual"][checked]'
+    assert_select "a[href=?]", public_catalogue_path, text: "Compare data sources"
 
     post onboarding_path, params: { site: site_attributes(host: "https://Shop.Example.org/") }
     assert_redirected_to setup_guide_path
@@ -25,6 +30,8 @@ class WorkspaceAuthenticationTest < ActionDispatch::IntegrationTest
     assert site.setup_tour_pending?
     follow_redirect!
     assert_select "h1", "Set up #{site.name}"
+    assert_select '.setup-steps li[aria-current="step"] h3', text: "Add your first keyword"
+    assert_select '.setup-actions form[action=?] button', setup_guide_path, text: "Go to Overview for now"
     assert_select "a[href=?]", new_keyword_path(setup: 1), text: "Add a keyword"
     assert_select "a[href=?]", new_email_verification_path, text: "Verify email"
 
@@ -44,6 +51,8 @@ class WorkspaceAuthenticationTest < ActionDispatch::IntegrationTest
     assert_redirected_to setup_guide_path
     follow_redirect!
     assert_select "a[href=?]", new_keyword_rank_import_path(site.keywords.sole), text: "Import a ranking"
+    assert_select '.setup-steps li[aria-current="step"]', count: 0
+    assert_select ".setup-steps p strong", text: "local lamps"
     assert_select 'form[action=?] button', setup_guide_path, text: "Finish setup"
 
     patch setup_guide_path, params: { site_id: site.id }
@@ -270,6 +279,7 @@ class WorkspaceAuthenticationTest < ActionDispatch::IntegrationTest
     end
     assert_response :unprocessable_entity
     assert_select "input[name=?][value=?]", "site[rank_country_code]", "US"
+    assert_select 'input[name="site[tracking_mode]"][value="dataforseo"][checked]'
     assert_match(/Managed tracking is not configured/, response.body)
   ensure
     ENV["DATAFORSEO_ENABLED"] = previous

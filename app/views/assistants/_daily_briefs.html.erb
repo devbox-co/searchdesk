@@ -1,0 +1,35 @@
+<section class="assistant-panel" id="assistant-briefs" tabindex="-1" aria-labelledby="assistant-briefs-heading">
+  <span id="daily-briefs" tabindex="-1"></span>
+  <div class="assistant-section-heading">
+    <h2 id="assistant-briefs-heading"><%= ui_icon(:calendar) %> Daily briefs</h2>
+    <p class="ai-meta"><%= current_site.time_zone %></p>
+  </div>
+  <% if @briefs.any? %>
+    <%= render "history_list", runs: @briefs.first(1), show_request_date: false %>
+  <% end %>
+  <div class="assistant-brief-state">
+    <% if @today_brief && !%w[complete fallback].include?(@today_brief.status) %>
+      <p><strong>Today's brief · <%= ai_run_label(@today_brief) %></strong></p>
+      <p><%= %w[pending running].include?(@today_brief.status) ? "The background worker is preparing this report." : ai_failure_guidance(@today_brief) %></p>
+      <div class="ai-controls">
+        <%= link_to "View brief status", assistant_run_path(@today_brief), class: "seo-quiet-link" %>
+        <% unless %w[pending running].include?(@today_brief.status) %>
+          <%= link_to "Review settings", assistant_settings_path, class: "seo-quiet-link" %>
+        <% end %>
+      </div>
+    <% elsif !@setting.enabled? || !@setting.daily_brief_enabled? %>
+      <p>Automatic briefs are off for this site.</p>
+      <% if workspace_owner? %><%= link_to "Set up daily briefs", assistant_settings_path(anchor: "site-settings"), class: "seo-quiet-link" %><% end %>
+    <% elsif ai_connection_label(@connection) != "Ready" %>
+      <p>Automatic briefs are paused. <%= workspace_owner? ? ai_account_guidance(ai_connection_label(@connection)) : "The workspace owner can check the OpenAI connection." %></p>
+    <% elsif @briefs.first&.report_on != @review_day %>
+      <p>Today's brief is due after 09:00 local time, once rankings settle, or from 12:00 with the available readings. Keep the Searchdesk worker running.</p>
+    <% end %>
+  </div>
+  <% if @briefs.size > 1 %>
+    <details class="seo-disclosure">
+      <summary>Earlier briefs (<%= @briefs.size - 1 %>)</summary>
+      <%= render "history_list", runs: @briefs.drop(1), show_request_date: false %>
+    </details>
+  <% end %>
+</section>

@@ -52,6 +52,14 @@ document.addEventListener("turbo:frame-missing", event => {
 
 document.addEventListener("keydown", event => {
   if (event.key !== "Escape") return
+  const navigation = event.target.closest?.("[data-workspace-navigation]")
+  const more = navigation?.querySelector("[data-workspace-more][aria-expanded='true']")
+  if (more?.getClientRects().length) {
+    setWorkspaceMore(more, false)
+    more.focus()
+    event.preventDefault()
+    return
+  }
   const menu = document.querySelector(".switcher[open]")
   if (menu) {
     menu.open = false
@@ -62,6 +70,28 @@ document.addEventListener("keydown", event => {
 document.addEventListener("click", event => {
   const menu = document.querySelector(".switcher[open]")
   if (menu && !menu.contains(event.target)) menu.open = false
+
+  const more = document.querySelector("[data-workspace-more]")
+  if (!more?.getClientRects().length) return
+  const navigation = more.closest("[data-workspace-navigation]")
+  if (more.contains(event.target)) {
+    setWorkspaceMore(more, more.getAttribute("aria-expanded") !== "true")
+  } else if (!navigation.contains(event.target) && !navigation.contains(document.activeElement)) {
+    setWorkspaceMore(more, false)
+  }
+})
+
+function setWorkspaceMore(button, open) {
+  button.setAttribute("aria-expanded", String(open))
+  button.closest("[data-workspace-navigation]").classList.toggle("workspace-more-open", open)
+}
+
+document.addEventListener("turbo:load", () => {
+  const more = document.querySelector("[data-workspace-more]")
+  if (!more) return
+
+  more.hidden = false
+  more.closest("[data-workspace-navigation]").classList.add("workspace-nav-enhanced")
 })
 
 let assistantPoll

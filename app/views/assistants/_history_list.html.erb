@@ -1,0 +1,11 @@
+<ul class="ai-history assistant-records" role="list">
+  <% runs.each do |run| %>
+    <li>
+      <%= link_to ai_run_title(run), assistant_run_path(run) %>
+      <div class="assistant-record-meta">
+        <% if show_request_date %><%= time_tag run.created_at, ai_local_datetime(run.created_at) %><% end %>
+        <span class="badge"><%= ai_run_label(run) %></span>
+      </div>
+    </li>
+  <% end %>
+</ul>

@@ -1,0 +1,38 @@
+<li class="schedule-row" data-schedule-key="<%= row.fetch(:key) %>">
+  <div class="schedule-work">
+    <div class="schedule-identity">
+      <h3><%= row.fetch(:name) %></h3>
+      <span class="schedule-pill schedule-pill--<%= row.fetch(:tone) %>"><%= row.fetch(:status) %></span>
+    </div>
+    <dl class="schedule-frequency">
+      <div><dt>Frequency</dt><dd><%= row.fetch(:frequency) %></dd></div>
+    </dl>
+    <% if row[:path].present? %>
+      <% label = row[:link_label].presence || "View details" %>
+      <%= link_to(label, row[:path], class: "schedule-link", aria: { label: "#{label} · #{row[:name]}" }) %>
+    <% end %>
+  </div>
+  <dl class="schedule-timing">
+    <div>
+      <dt>Last run</dt>
+      <dd>
+        <% if row[:last_at] %>
+          <%= schedule_timestamp(row[:last_at]) %><small><%= row[:last_label] %></small>
+        <% else %>
+          <%= row[:last_label].presence || "No run recorded" %>
+        <% end %>
+      </dd>
+    </div>
+    <div>
+      <dt><%= provider_managed ? "Next scheduled run" : "Next eligible run" %></dt>
+      <dd>
+        <% if row[:next_at] %>
+          <%= schedule_timestamp(row[:next_at]) %><small><%= row[:next_label] %></small>
+        <% else %>
+          <%= row[:next_label].presence || "No scheduled run" %>
+        <% end %>
+      </dd>
+    </div>
+  </dl>
+  <% if row[:detail].present? %><p class="schedule-detail"><%= row[:detail] %></p><% end %>
+</li>

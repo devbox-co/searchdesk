@@ -1,0 +1,29 @@
+<article id="<%= dom_id(item) %>" class="actions-recommendation">
+  <h3><%= item.title %></h3>
+  <p class="actions-observation">
+    <%= link_to item.keyword.phrase, keyword_path(item.keyword, device: item.tracking_series.device) %>
+    <span><%= item.tracking_series.device.capitalize %></span>
+    <time datetime="<%= item.observed_on.iso8601 %>"><%= compact_date(item.observed_on) %></time>
+  </p>
+  <p><%= item.description %></p>
+  <% if item.evidence.present? %>
+    <details class="seo-disclosure">
+      <summary>Evidence</summary>
+      <dl class="facts">
+        <dt>Source</dt><dd><%= {"demo" => "Simulated demo observation", "dataforseo" => "DataForSEO", "manual" => "Manual import"}.fetch(item.evidence["source"], item.evidence["source"].to_s.humanize) %></dd>
+        <dt>Observed</dt><dd><%= compact_date(item.observed_on) %> · <%= item.tracking_series.device.capitalize %></dd>
+        <dt>Position</dt><dd><%= item.evidence["position"] ? "##{item.evidence['position']}" : "No exact reading" %></dd>
+        <dt>Ranking page</dt><dd><%= item.evidence["winning_url"].presence || "Not recorded" %></dd>
+        <dt>Preferred page</dt><dd><%= item.evidence["preferred_url"].presence || "Unassigned" %></dd>
+      </dl>
+      <details><summary>Technical record</summary><pre><%= JSON.pretty_generate(item.evidence) %></pre></details>
+    </details>
+  <% end %>
+  <div class="seo-tool-links actions-recommendation-links">
+    <%= seo_action("View next steps", action_draft_path(item), icon: :file_text, primary: item.status == "open") %>
+    <% if can_manage_site? %>
+      <%= button_to item.status == "open" ? "Mark reviewed" : "Reopen", action_path(item), method: :patch,
+        params: { status: item.status == "open" ? "resolved" : "open" }, class: "button" %>
+    <% end %>
+  </div>
+</article>

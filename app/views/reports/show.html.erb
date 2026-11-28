@@ -1,0 +1,77 @@
+<% content_for :title, @period ? "#{@period.last} reports" : "Reports" %>
+<% key = @period&.first %>
+<% descriptions = SeoToolsHelper::TOOL_GROUPS.fetch("reports").last %>
+<div class="seo-tools">
+  <%= render "shared/seo_page_header", title: key ? SeoWorkflows::Catalogue.fetch(key).name : "Reports",
+    icon: SeoToolsHelper::WORKFLOW_ICONS.fetch(key, :file_text),
+    description: key ? descriptions.fetch(key).second : "Open a saved report or choose a reporting period." %>
+  <%= render "shared/section_links", label: "Reporting periods", links: [
+    ["Summary", reports_path, key.nil?, :overview],
+    *ReportsController::PERIODS.map { |id, (period_key, label)| [label, reports_path(period: id), key == period_key, SeoToolsHelper::WORKFLOW_ICONS.fetch(period_key)] }
+  ] %>
+  <% if key %>
+    <% latest = @history.first %>
+    <section class="card seo-subject-card" aria-labelledby="latest-report-heading">
+      <%= render "shared/seo_card_heading", title: "Latest saved report", icon: :file_text, id: "latest-report-heading" %>
+      <%= render "seo_tools/run_summary", run: latest %>
+      <% if key == "R3" && !@rollup_ready %>
+        <p>Include this site and at least one other location to compare their monthly reports.</p>
+      <% end %>
+      <div class="seo-tool-links">
+        <% if latest %>
+          <%= seo_action("Open latest report", seo_workflow_path(latest), primary: true) %>
+          <%= seo_action("Report history", "#report-history", icon: :calendar) %>
+        <% end %>
+        <% if SeoWorkflows::Catalogue::PREVIEW_KEYS.include?(key) %>
+          <%= seo_action("Preview current period", evidence_preview_seo_workflows_path(template: key),
+            icon: :file_text, primary: latest.nil?) %>
+        <% end %>
+        <% if workspace_owner? %>
+          <% if key == "R3" %>
+            <%= seo_action("Manage location inclusion", "#workflow-location-rollup", icon: :map_pin, primary: latest.nil?) %>
+          <% else %>
+            <%= seo_action("Import review evidence", workflow_import_path("reviews", key: key), icon: :upload) %>
+          <% end %>
+        <% end %>
+      </div>
+    </section>
+    <% if key == "R3" && workspace_owner? %>
+      <section class="card seo-subject-card" id="workflow-location-rollup" tabindex="-1" aria-labelledby="location-inclusion-heading">
+        <%= render "shared/seo_card_heading", title: "Location inclusion", icon: :map_pin, id: "location-inclusion-heading" %>
+        <%= render "seo_workflows/rollup_preference", context: workflow_section_params("R3") %>
+      </section>
+    <% end %>
+    <%= render "seo_workflows/subject_controls", key: key, title: "Run or schedule this report" %>
+    <%= render "seo_tools/history", id: "report-history", title: "Report history", runs: @history %>
+  <% else %>
+    <div class="seo-work-list">
+      <% ReportsController::PERIODS.each do |id, (period_key, label)| %>
+        <% report = @latest_runs[period_key] %>
+        <% period_action = id == "locations" ? "View location reports" : "View #{label.downcase} reports" %>
+        <section class="seo-work-row" data-workflow="<%= period_key %>">
+          <%= render "shared/seo_card_heading", title: label, icon: SeoToolsHelper::WORKFLOW_ICONS.fetch(period_key),
+            description: descriptions.fetch(period_key).second %>
+          <%= render "seo_tools/run_summary", run: report %>
+          <div class="seo-index-actions">
+            <% if report && report.status != "missing_evidence" %>
+              <%= seo_action("Open latest report", seo_workflow_path(report), icon: :file_text, aria: { label: "Open latest report · #{label}" }) %>
+              <%= link_to period_action, reports_path(period: id), class: "seo-quiet-link" %>
+            <% else %>
+              <%= seo_action(period_action, reports_path(period: id), icon: :chevron_right) %>
+              <% if report %>
+                <%= link_to "View evidence gaps", seo_workflow_path(report), class: "seo-quiet-link", aria: { label: "View evidence gaps · #{label}" } %>
+              <% end %>
+            <% end %>
+          </div>
+        </section>
+      <% end %>
+    </div>
+  <% end %>
+  <nav class="seo-tool-links seo-tool-utilities" aria-label="Report administration">
+    <%= seo_action("All task results", seo_workflows_path(anchor: "workflow-results"), icon: :tasks) %>
+    <% if workspace_owner? %>
+      <%= seo_action("Scorecard and roadmap", brain_action_plan_seo_workflows_path, icon: :target) %>
+      <%= seo_action("Export evidence", seo_workflows_path(evidence_tools: "1", anchor: "workflow-evidence"), icon: :evidence) %>
+    <% end %>
+  </nav>
+</div>

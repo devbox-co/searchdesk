@@ -1,0 +1,20 @@
+<section class="assistant-panel assistant-question" id="assistant-ask" tabindex="-1" aria-labelledby="assistant-ask-heading">
+  <span id="question-templates" tabindex="-1"></span>
+  <div class="assistant-section-heading">
+    <h2 id="assistant-ask-heading"><%= ui_icon(:sparkles) %> Ask a question</h2>
+    <% if @can_ask %>
+      <small>Uses your workspace’s OpenAI allowance</small>
+    <% elsif workspace_owner? %>
+      <span class="badge"><%= ai_connection_label(@connection) %></span>
+    <% end %>
+  </div>
+  <% if @can_ask %>
+    <%= render "composer", parent: nil %>
+    <%= render "playbook_questions", playbooks: @playbooks, parent: nil %>
+  <% elsif workspace_owner? %>
+    <p><%= ai_account_guidance(ai_connection_label(@connection)) || "Enable the assistant in site settings to start asking questions." %></p>
+    <%= seo_action("Review OpenAI setup", assistant_settings_path, icon: :settings, primary: true) %>
+  <% else %>
+    <p>Ask the workspace owner to enable manager questions and verify the OpenAI connection.</p>
+  <% end %>
+</section>

@@ -29,16 +29,31 @@ class ProjectRecordsTest < ActionDispatch::IntegrationTest
     assert_equal 1, counts[:tasks][:updated]
     assert_equal ["verified", "waiting", "Waiting for feedback."], [task.reload.status, task.effective_status, task.owner_note]
     assert_equal 0, RankObservation.count
-    get source_snapshots_path, params: { provider: "gsc", keyword: "Heating Engineer" }
-    assert_select "article h2", text: "Query report"
+    evidence_filters = {provider: "gsc", keyword: "Heating Engineer", q: "s1", origin: "imported", page: "1"}
+    snapshot = @site.source_snapshots.sole
+    get source_snapshots_path, params: evidence_filters
+    assert_select "article h2 a[href=?]", source_snapshot_path(snapshot, evidence_filters), text: "Query report"
+    assert_select "article time[datetime='2026-01-10']"
+    assert_select "a[href=?]", source_snapshots_path(origin: "imported"), text: "Clear filters"
+    get source_snapshot_path(snapshot, evidence_filters)
+    assert_select "a[href=?]", source_snapshots_path(evidence_filters), text: "Back to source evidence"
     get source_snapshots_path, params: { keyword: "different" }
     assert_select "article", count: 0
-    get project_tasks_path, params: { status: "waiting" }
-    assert_select "article h2", text: "Review page"
+    filters = {status: "waiting", priority: "high", q: "Review"}
+    get project_tasks_path, params: filters
+    assert_select "label[for=q]", text: "Find a task"
+    assert_select "article h2 a[href=?]", project_task_path(task, filters), text: "Review page"
+    get project_task_path(task, filters)
+    assert_select "a[href=?]", project_tasks_path(filters), text: "Back to project tasks"
+    assert_select "form[action=?]", project_task_path(task, filters)
     get project_tasks_path, params: { status: "verified" }
     assert_select "article", count: 0
-    patch project_task_path(task), params: {project_task: {working_status: ""}}
+    patch project_task_path(task, filters), params: {project_task: {working_status: ""}}
+    assert_redirected_to project_task_path(task, filters)
     assert_equal "verified", task.reload.effective_status
+    get project_tasks_path, params: filters
+    assert_select "#status option[selected][value=waiting]", text: "Waiting"
+    assert_select "article", count: 0
   end
 
   test "validated import is atomic and rejects owner fields dangerous links malformed dates and path traversal" do
@@ -76,13 +91,33 @@ class ProjectRecordsTest < ActionDispatch::IntegrationTest
 
   test "manager file import exposes usable links through the normal navigation" do
     @user.memberships.sole.update!(role: "manager")
+    get new_project_import_path
+    assert_response :success
+    assert_select ".project-import-receipt", count: 0
     Tempfile.create(["records", ".json"]) do |file|
       file.write(JSON.generate(evidence: [@fact], tasks: [@item]))
       file.flush
-      post project_imports_path, params: {project_import: {file: Rack::Test::UploadedFile.new(file.path, "application/json")}}
+      upload = -> { Rack::Test::UploadedFile.new(file.path, "application/json") }
+      post project_imports_path, params: {project_import: {file: upload.call}}
       assert_redirected_to new_project_import_path
       follow_redirect!
-      assert_select "[role=status]", text: /Evidence: 1 added/
+      assert_select ".flash.project_import_totals", count: 0
+      assert_select "[role=status] li", text: /Evidence: 1 added/
+      assert_select "[role=status] li", text: /Tasks: 1 added/
+      assert_select "a[href=?]", source_snapshots_path, text: "View source evidence"
+      assert_select "a[href=?]", project_tasks_path, text: "View project tasks"
+      post project_imports_path, params: {project_import: {file: upload.call}}
+      follow_redirect!
+      assert_select "[role=status] li", text: /Evidence: 0 added, 0 updated, 1 unchanged/
+    end
+    Tempfile.create(["bad-records", ".json"]) do |file|
+      file.write("{broken")
+      file.flush
+      post project_imports_path, params: {project_import: {file: Rack::Test::UploadedFile.new(file.path, "application/json")}}
+      assert_response :unprocessable_entity
+      assert_select "#project-import-error[role=alert]", text: /could not be read as JSON/
+      assert_select "input[type=file][aria-invalid=true][aria-describedby~='project-import-error']"
+      assert_equal 1, @site.source_snapshots.count
     end
     [[rankings_path, source_snapshots_path], [integrations_path, source_snapshots_path], [actions_path, project_tasks_path]].each do |from, to|
       get from

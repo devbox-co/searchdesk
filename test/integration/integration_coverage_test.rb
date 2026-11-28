@@ -36,10 +36,17 @@ class IntegrationCoverageTest < ActionDispatch::IntegrationTest
     assert_select "[data-coverage=google-search-console] a", text: "Read saved reports", count: 0
     assert_select ".integration-planned:not([open]) article", count: 8
     assert_select "#services form", count: 1
+    assert_select "#services[tabindex='-1'] form[role=search] label[for=q]", "Find a service"
+    assert_select "#source-guide[tabindex='-1'] a[href='#services']", "Back to service directory"
+    assert_select "[data-integration='local-falcon'] a[href=?]", local_falcon_connection_path, text: "View Local Falcon sync"
+    assert_select "[data-integration='google-search-console'] a[href=?]", search_console_path, text: "View Search Console"
     assert_no_enqueued_jobs do
       get integrations_path, params: {q: "geogrid"}
       assert_select ".integration-service .service-name", text: "Local Falcon"
       assert_select "[data-coverage]", count: 0
+      get integrations_path, params: {q: "Maps grid"}
+      assert_select "[data-integration]", count: 1
+      assert_select "[data-integration='local-falcon']"
     end
     get integrations_path, params: {q: "SerpAPI"}
     assert_select ".integration-planned[open] .service-name", text: "SerpAPI"

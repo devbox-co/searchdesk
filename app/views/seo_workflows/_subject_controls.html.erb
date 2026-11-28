@@ -1,0 +1,9 @@
+<% template = SeoWorkflows::Catalogue.fetch(key) %>
+<section class="card seo-subject-card seo-control-card" id="workflow-controls-<%= key %>" tabindex="-1" aria-labelledby="workflow-controls-heading-<%= key %>">
+  <%= render "shared/seo_card_heading", title: title, icon: :settings, id: "workflow-controls-heading-#{key}",
+    description: local_assigns[:description] %>
+  <% if local_assigns[:entry_action] %><div class="seo-tool-links"><%= entry_action %></div><% end %>
+  <%= render "seo_workflows/schedule_state", template: template, state: workflow_task_state %>
+  <%= render "seo_workflows/task_controls", template: template, state: workflow_task_state, context: workflow_section_params(key) %>
+  <%= link_to "Setup and inputs", setup_seo_workflows_path(anchor: key), class: "seo-quiet-link" %>
+</section>

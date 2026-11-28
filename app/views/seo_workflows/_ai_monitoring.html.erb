@@ -1,3 +1,4 @@
+<% context = local_assigns.fetch(:context, {}) %>
 <h3>Monthly citation monitoring</h3>
 <p>Run the same public question in Google AI Overviews, ChatGPT, Gemini and Perplexity, plus Claude when enabled. M5 shows each engine’s coverage and alerts when a comparable response stops citing your site.</p>
 <% if workspace_owner? %>
@@ -9,7 +10,7 @@
     <% else %>
       <p>The approved setup has changed. Review the current configuration before the next collection.</p>
     <% end %>
-    <%= button_to "Pause monthly monitoring", pause_ai_visibility_schedule_seo_workflows_path, method: :patch, class: "button" %>
+    <%= button_to "Pause monthly monitoring", pause_ai_visibility_schedule_seo_workflows_path, method: :patch, params: context, form: { data: { turbo: context.empty? } }, class: "button" %>
   <% elsif schedule %>
     <p>Monthly monitoring is paused.</p>
   <% end %>
@@ -19,7 +20,8 @@
       <p><strong>Public question</strong> <%= settings.fetch(:prompt) %></p>
       <p>Country <%= settings.fetch(:country) %>. Google uses desktop search in <%= settings.fetch(:google_market) %>. Monthly collection starts on the first day from 08:00 UTC.</p>
       <p>Engines <%= settings.fetch(:engines).map { |engine| SeoWorkflows::AiVisibilitySample::LABELS.fetch(engine) }.to_sentence %>. Each check uses up to <%= settings.fetch(:engines).size %> billable DataForSEO tasks under the configured limits. Loading an asynchronous Google AI Overview may incur an additional charge.</p>
-      <%= form_with url: approve_ai_visibility_schedule_seo_workflows_path, method: :patch do |form| %>
+      <%= form_with url: approve_ai_visibility_schedule_seo_workflows_path, method: :patch, data: { turbo: context.empty? } do |form| %>
+      <%= render "seo_workflows/return_fields", context: context %>
         <%= form.hidden_field :revision, value: settings.fetch(:revision) %>
         <p>
           <%= form.check_box :approved, required: true, include_hidden: false %>

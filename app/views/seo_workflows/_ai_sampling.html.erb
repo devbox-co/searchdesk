@@ -1,3 +1,4 @@
+<% context = local_assigns.fetch(:context, {}) %>
 <% if settings %>
   <h3>Collect a live AI sample</h3>
   <p><strong>Public prompt</strong> <%= settings.fetch(:prompt) %></p>
@@ -11,7 +12,8 @@
         <details>
           <summary>Review one Claude sample</summary>
           <p>One billable DataForSEO task for Claude Haiku with web search.</p>
-          <%= form_with url: sample_ai_visibility_seo_workflows_path do |form| %>
+          <%= form_with url: sample_ai_visibility_seo_workflows_path, data: { turbo: context.empty? } do |form| %>
+      <%= render "seo_workflows/return_fields", context: context %>
             <%= hidden_field_tag :engine, engine %>
             <%= hidden_field_tag :revision, settings.fetch(:revision) %>
             <p><%= check_box_tag :approved, "1", false, required: true, id: "approve-claude-sample" %>
@@ -21,7 +23,7 @@
         </details>
       <% else %>
         <%= button_to "Sample #{SeoWorkflows::AiVisibilitySample::LABELS.fetch(engine)}", sample_ai_visibility_seo_workflows_path,
-          params: { engine: engine, revision: settings.fetch(:revision) }, class: "button" %>
+          params: context.merge(engine: engine, revision: settings.fetch(:revision)), form: { data: { turbo: context.empty? } }, class: "button" %>
       <% end %>
     <% end %>
   </div>

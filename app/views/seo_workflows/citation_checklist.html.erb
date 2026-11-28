@@ -1,23 +1,33 @@
 <% content_for :title, "Citation fix checklist" %>
-<div class="schedule-view">
-  <header class="rank-heading schedule-page-heading">
-    <div>
-      <h1>Citation fix checklist</h1>
-      <p class="rank-intro">Mark fixes you’ve made. A later comparable audit has to confirm that the issue cleared.</p>
-    </div>
-    <%= link_to "E3 workflow setup", setup_seo_workflows_path(anchor: "E3"), class: "button" %>
-  </header>
+<div class="seo-tools">
+  <%= render "shared/seo_page_header", title: "Citation fix checklist", icon: :list,
+    description: "Track directory fixes and check whether a follow-up audit confirms them.",
+    actions: seo_action("Workflow setup", setup_seo_workflows_path(anchor: "E3"), icon: :settings) %>
+  <%= render "local_presence/links", active: :citations %>
+  <div class="seo-tool-links seo-context-links">
+    <%= seo_action("Preview saved citation audit", evidence_preview_seo_workflows_path(template: "E3"), icon: :file_text, primary: true) %>
+    <% if workspace_owner? %>
+      <%= seo_action("Import citation CSV", citation_csv_seo_workflows_path, icon: :upload) %>
+      <%= seo_action("Import a citation audit", workflow_import_path("citation_audit", key: "E3"), icon: :upload) %>
+      <%= seo_action("Import a citation export", workflow_import_path("citations", key: "E3"), icon: :upload) %>
+      <%= seo_action("Audit and schedule settings", "#workflow-controls-E3", icon: :settings) %>
+    <% end %>
+  </div>
 
   <% if @entries.empty? %>
-    <p>No citation fixes to track. Import a citation audit or run E3 from Workflow setup.</p>
+    <div class="card seo-empty-state">
+      <span class="seo-icon"><%= ui_icon(:list, size: 20) %></span>
+      <h2>No citation fixes to track</h2>
+      <p>Review the saved audit to check coverage.<%= " Import a new audit to check more directories." if workspace_owner? %></p>
+    </div>
   <% else %>
-    <ul class="schedule-list citation-fix-list" role="list">
+    <ul class="schedule-list citation-fix-list seo-citation-list" role="list">
       <% @entries.each do |entry| %>
         <li>
-          <h2><%= entry.directory %> · <%= entry.issue.humanize %></h2>
+          <%= render "shared/seo_card_heading", title: "#{entry.directory} · #{entry.issue.humanize}", icon: :map_pin %>
           <p>
-            <strong><%= SeoWorkflows::CitationChecklist::PRIORITIES.fetch(entry.priority) %></strong>
-            · <%= entry.status_label %>
+            <span class="seo-status"><%= SeoWorkflows::CitationChecklist::PRIORITIES.fetch(entry.priority) %></span>
+            <span class="seo-status"><%= entry.status_label %></span>
           </p>
           <p><%= SeoWorkflows::CitationChecklist::ACTIONS.fetch(entry.issue) %></p>
           <p><%= link_to "Original evidence · #{entry.baseline.observed_on}", source_snapshot_path(entry.baseline, anchor: "directory-#{entry.directory}") %>
@@ -40,4 +50,5 @@
       <% end %>
     </ul>
   <% end %>
+  <%= render "seo_workflows/subject_controls", key: "E3", title: "Citation audit controls" %>
 </div>

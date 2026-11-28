@@ -1,15 +1,22 @@
 <% content_for :title, "Site audit" %>
 <div class="audit-view">
-  <header class="rank-heading">
-    <div><p class="rank-context"><%= rank_icon_text(:globe, current_site.host, size: 14) %></p>
-      <h1>Site audit</h1><p class="rank-intro">Find pages that need attention and see how the site performs in Google Search.</p></div>
-    <% if workspace_owner? %><%= button_to site_audit_path, class: "button solid" do %><%= rank_icon_text(:search, "Run crawl") %><% end %><% end %>
-  </header>
+  <% crawl_action = if workspace_owner?
+    button_to site_audit_path, class: "button solid seo-action" do
+      rank_icon_text(:search, "Run crawl")
+    end
+  end %>
+  <%= render "shared/seo_page_header", title: "Site audit", icon: :audit,
+    context: current_site.host,
+    description: "Find crawl issues and see how your site performs in Google Search." %>
+  <%= render "website/links", active: :audit %>
 
   <section class="panel audit-panel" aria-labelledby="crawl-heading">
     <header class="audit-heading">
       <div><p class="audit-kicker">Searchdesk crawler</p><h2 id="crawl-heading">Website crawl</h2></div>
-      <% if @audit %><span class="audit-state audit-state--<%= @audit.status %>"><%= audit_status(@audit) %></span><% end %>
+      <div class="seo-page-actions">
+        <% if @audit %><span class="audit-state audit-state--<%= @audit.status %>"><%= audit_status(@audit) %></span><% end %>
+        <%= crawl_action %>
+      </div>
     </header>
     <% if @audit %>
       <p class="audit-caption"><%= @audit.finished_at ? "Finished" : (@audit.started_at ? "Started" : "Requested") %>
@@ -43,6 +50,13 @@
       <% if current_site.weekly_site_audit_enabled? %><p class="audit-caption">The background worker runs a new sample when the most recent crawl is seven days old.</p><% end %>
     </div>
   </section>
+
+  <nav class="seo-tool-links seo-audit-shortcuts" aria-label="Website tools">
+    <%= link_to rank_icon_text(:layers, "Compare competitor pages"), website_content_path(anchor: "page-comparison"), class: "seo-quiet-link" %>
+    <% if @latest_page_comparison %>
+      <%= link_to rank_icon_text(:file_text, "View latest page comparison"), source_snapshot_path(@latest_page_comparison), class: "seo-quiet-link" %>
+    <% end %>
+  </nav>
 
   <% if @audit&.report&.dig("summary").present? %>
     <%= render "findings", audit: @audit %>

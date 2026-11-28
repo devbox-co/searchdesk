@@ -16,9 +16,9 @@ class BusinessProfileEditApprovalsTest < ActionDispatch::IntegrationTest
   test "a verified change matches an earlier owner approval and includes all three scoped links" do
     baseline = reading("Old provider name", phone: "01225 000000")
     travel 1.hour
-    get setup_seo_workflows_path
-    assert_select "#M3 a[href=?]", source_snapshot_path(baseline), text: "View verified baseline"
-    assert_select "#M3 form[action=?]", approve_profile_edit_seo_workflows_path
+    get local_business_profile_path
+    assert_select "#profile-changes a[href=?]", source_snapshot_path(baseline), text: "View verified baseline"
+    assert_select "#profile-changes form[action=?]", approve_profile_edit_seo_workflows_path
     twice = { baseline_id: baseline.id, field: "name", expected_value: "New provider name" }
     2.times { post approve_profile_edit_seo_workflows_path, params: { profile_edit: twice } }
     approval = @site.business_profile_edit_approvals.sole

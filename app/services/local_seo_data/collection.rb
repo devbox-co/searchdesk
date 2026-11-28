@@ -2,6 +2,30 @@ module LocalSeoData
   class Collection
     PROVIDER = "Local SEO Data"
     KINDS = { "M2" => "review_activity", "M3" => "gbp_monitor", "M4" => "dedicated_lsa", "E3" => "citation_audit" }.freeze
+    Approval = Data.define(:provider, :scope, :cost, :revision)
+
+    def self.approval_details(site, task)
+      return unless enabled?(site, task)
+
+      data_for_seo = data_for_seo?(site, task)
+      provider = data_for_seo ? DataForSeoCollection::PROVIDER : PROVIDER
+      input = data_for_seo ? DataForSeoCollection.settings(task) : settings(site, task)
+      scope = case task
+      when "M2", "M3" then "Google Place ID #{input.fetch(:place_id)} · #{input[:location] || "market code #{input.fetch(:location_code)}"}"
+      when "M4" then "#{input.fetch(:keyword)} · #{input.fetch(:location)}"
+      when "E3" then "Up to 15 directory checks for #{site.host}"
+      end
+      cost = if data_for_seo
+        task == "M2" ? "One billable review request for up to 100 reviews, billed per results page." : "One billable Business Profile lookup."
+      else
+        { "M2" => "One billable review request for up to 100 reviews.",
+          "M3" => "Five credits for one Business Profile reading.",
+          "M4" => "Two credits for one Local Services Ads sample.",
+          "E3" => "One billable directory audit at the provider’s configured rate." }.fetch(task)
+      end
+      revision = Digest::SHA256.hexdigest([site.id, site.host, task, provider, input].to_json)
+      Approval.new(provider, scope, cost, revision)
+    end
 
     def self.enabled?(site, task)
       return DataForSeoCollection.enabled?(site, task) if data_for_seo?(site, task)

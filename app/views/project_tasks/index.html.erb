@@ -1,16 +1,60 @@
 <% content_for :title, "Project tasks" %>
-<div class="hero"><div><p class="eyebrow"><%= current_site.name %></p><h1>Project tasks</h1><p>Track imported work alongside your team's current decisions and notes.</p></div>
-<% if can_manage_site? %><%= link_to "Import project records", new_project_import_path, class: "button solid" %><% end %></div>
-<%= form_with url: project_tasks_path, method: :get, class: "filter" do |f| %>
-  <label>Status <%= select_tag :status, options_for_select([["All statuses", ""]] + @statuses.map { |s| [s.humanize,s] }, params[:status]) %></label>
-  <label>Priority <%= select_tag :priority, options_for_select([["All priorities", ""]] + @priorities, params[:priority]) %></label>
-  <label>Find a task <%= f.search_field :q, value: params[:q] %></label>
-  <%= f.submit "Filter", class: "button" %><%= link_to "Clear", project_tasks_path %>
-<% end %>
-<% if @records.empty? %><div class="empty"><h2>No tasks in this view</h2><p>Import project tasks or change your filters.</p></div><% end %>
-<% @records.each do |task| %><article class="card action">
-  <p class="eyebrow"><%= task.external_id %> · <%= task.priority.humanize %> priority</p>
-  <h2><%= link_to task.title, project_task_path(task) %></h2><span class="badge"><%= task.effective_status.humanize %></span>
-  <% if task.summary.present? %><p><%= truncate(task.summary, length: 220) %></p><% end %>
-</article><% end %>
-<%= render "shared/project_pages" %>
+<% filters = project_task_filters %>
+<div class="project-tasks-page">
+  <%= render "shared/seo_page_header", title: "Project tasks", icon: :tasks,
+    description: "Find imported work and track your team’s status and notes.",
+    actions: (seo_action("Import project records", new_project_import_path, icon: :upload, primary: true) if can_manage_site?) %>
+
+  <%= form_with url: project_tasks_path, method: :get, class: "project-task-filters", html: { role: "search", aria: { label: "Find project tasks" } } do |form| %>
+    <div class="project-task-query">
+      <%= form.label :q, "Find a task" %>
+      <%= form.search_field :q, value: params[:q], placeholder: "Title or task ID" %>
+    </div>
+    <div>
+      <%= label_tag :status, "Status" %>
+      <%= select_tag :status, options_for_select([["All statuses", ""]] + @statuses.map { |status| [status.humanize, status] }, params[:status]) %>
+    </div>
+    <div>
+      <%= label_tag :priority, "Priority" %>
+      <%= select_tag :priority, options_for_select([["All priorities", ""]] + @priorities.map { |priority| [priority.humanize, priority] }, params[:priority]) %>
+    </div>
+    <%= form.submit "Filter", class: "button" %>
+  <% end %>
+
+  <div class="project-task-results">
+    <p role="status"><%= pluralize(@records.size, "task") %><%= " on this page" if @page > 1 || @more %></p>
+    <% if filters.except("page").present? %><%= link_to "Clear filters", project_tasks_path, class: "seo-quiet-link" %><% end %>
+  </div>
+
+  <% if @records.empty? %>
+    <div class="empty">
+      <h2>No tasks in this view</h2>
+      <% if filters.except("page").present? %>
+        <p>Change or clear the filters to see other tasks.</p>
+      <% elsif @page > 1 %>
+        <p>Use the page links to return to earlier tasks.</p>
+      <% elsif can_manage_site? %>
+        <p>Import project records to start tracking tasks for this site.</p>
+      <% else %>
+        <p>Tasks will appear here after your workspace imports them.</p>
+      <% end %>
+    </div>
+  <% else %>
+    <div class="project-task-list">
+      <% @records.each do |task| %>
+        <article class="project-task-row">
+          <div>
+            <h2><%= link_to task.title, project_task_path(task, filters) %></h2>
+            <p class="project-task-id"><%= task.external_id %></p>
+            <% if task.summary.present? %><p class="project-task-summary"><%= truncate(task.summary, length: 220) %></p><% end %>
+          </div>
+          <div class="project-task-state">
+            <span class="badge project-status" data-status="<%= task.effective_status %>"><%= task.effective_status.humanize %></span>
+            <span><%= task.priority.humanize %> priority</span>
+          </div>
+        </article>
+      <% end %>
+    </div>
+  <% end %>
+  <%= render "shared/project_pages" %>
+</div>

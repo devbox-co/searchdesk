@@ -1,0 +1,59 @@
+<% content_for :title, "All SEO tools" %>
+<% groups = seo_tool_groups(@query) %>
+<div class="seo-tools seo-catalogue">
+  <header class="seo-catalogue-header">
+    <div class="seo-page-heading">
+      <span class="seo-page-symbol"><%= ui_icon(:layers, size: 26) %></span>
+      <div>
+        <h1>All SEO tools</h1>
+        <p class="seo-page-description">Find a task or open its latest saved result.</p>
+      </div>
+    </div>
+    <%= form_with url: seo_tools_path, method: :get, class: "seo-tools-search", html: { role: "search" } do |form| %>
+      <%= form.label :q, "Find an SEO tool" %>
+      <div class="seo-search-row">
+        <div class="seo-search-field">
+          <%= ui_icon(:search, size: 20) %>
+          <%= form.search_field :q, value: @query, maxlength: 120, placeholder: "e.g. review replies" %>
+        </div>
+        <%= form.button "Search", name: nil, class: "button solid" %>
+      </div>
+    <% end %>
+  </header>
+
+  <% if @query.present? %>
+    <div class="seo-search-feedback">
+      <p role="status"><%= pluralize(groups.sum { |_, _, tools| tools.size }, "matching tool") %> for “<%= @query %>”</p>
+      <%= seo_action("Clear search", seo_tools_path, icon: :arrow_left) %>
+    </div>
+  <% end %>
+  <% if groups.empty? %>
+    <div class="card seo-empty-state">
+      <span class="seo-icon"><%= ui_icon(:search, size: 20) %></span>
+      <h2>No tools match your search</h2>
+      <p>Try a shorter term like reviews, Maps or reports.</p>
+    </div>
+  <% else %>
+    <%= seo_jump_links("Tool categories", groups.map { |id, title, _tools| [title, "##{id}", SeoToolsHelper::GROUP_ICONS.fetch(id)] }) %>
+    <% groups.each do |id, title, tools| %>
+      <section class="seo-tool-section" id="<%= id %>" tabindex="-1" aria-labelledby="<%= id %>-heading">
+        <div class="seo-group-heading">
+          <h2 id="<%= id %>-heading"><%= title %></h2>
+          <span><%= pluralize(tools.size, "tool") %></span>
+        </div>
+        <ul class="seo-index-list" role="list">
+          <% tools.each do |key, (label, description, _aliases)| %>
+            <%= render "seo_tools/tool", key: key, label: label, description: description, run: workflow_task_state.latest[key] %>
+          <% end %>
+        </ul>
+      </section>
+    <% end %>
+  <% end %>
+
+  <nav class="seo-tool-links seo-tool-utilities" aria-label="Workflow administration">
+    <%= seo_action("Workflow readiness", seo_workflow_overview_path, icon: :list) %>
+    <%= seo_action("Workflow setup", setup_seo_workflows_path, icon: :settings) %>
+    <%= seo_action("Task activity and evidence", seo_workflows_path, icon: :evidence) %>
+    <%= seo_action("Task notifications", seo_workflows_path(anchor: "task-notifications"), icon: :bell) %>
+  </nav>
+</div>

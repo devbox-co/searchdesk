@@ -20,7 +20,10 @@ class SchedulesTest < ActionDispatch::IntegrationTest
       assert_response :success
       assert_select "nav.primary-nav a[aria-current=page][href=?]", schedules_path
       assert_select "h1", "Schedules"
-      assert_select ".rank-intro", /Garden clinic.*Europe\/London/
+      assert_select ".seo-page-description", /Garden clinic.*Europe\/London/
+      assert_select "nav[aria-label='Schedule sections'] a[href='#schedule-analysis']"
+      assert_select "#schedule-analysis[tabindex='-1']"
+      assert_select ".schedule-runtime a[href=?]", schedules_path, text: "Refresh status"
       assert_select ".schedule-row[data-schedule-key=site_audit]" do
         assert_select "dt", text: "Frequency"
         assert_select "dt", text: "Last run"
@@ -41,11 +44,13 @@ class SchedulesTest < ActionDispatch::IntegrationTest
     get schedules_path
     assert_response :success
     assert_select "details.schedule-checks tbody th", text: "Site audit scheduling and recovery"
+    assert_select "nav[aria-label='Schedule sections'] a[href='#schedule-checks']"
     %w[viewer manager].each do |role|
       @membership.update!(role: role)
       get schedules_path
       assert_response :success
       assert_select "details.schedule-checks", count: 0
+      assert_select "nav[aria-label='Schedule sections'] a[href='#schedule-checks']", count: 0
       assert_select ".schedule-row a[href=?]", site_audit_path
       assert_select ".schedule-view form", count: 0
     end

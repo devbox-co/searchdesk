@@ -1,0 +1,36 @@
+.actions-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.9fr) minmax(17rem, 1fr);
+  align-items: start;
+  gap: 1.25rem clamp(1.25rem, 3vw, 2.25rem);
+  margin-top: 1.2rem;
+}
+.actions-layout h2 { margin-bottom: .55rem; }
+.actions-layout h2 svg { margin-inline-end: .25rem; color: var(--link); }
+.actions-filter { margin: .65rem 0 .85rem; }
+.actions-filter label:first-of-type { flex: 1 1 9rem; max-width: 19rem; }
+.actions-filter :is(select, .button), .actions-recommendation-links .button { min-height: 44px; }
+.actions-empty, .actions-results { background: var(--paper); border: 1px solid var(--line); border-radius: .55rem; }
+.actions-empty, .actions-recommendation { padding: .9rem 1rem; min-width: 0; overflow-wrap: anywhere; }
+.actions-empty p { color: var(--muted); margin: 0; font-size: .9rem; }
+.actions-recommendation + .actions-recommendation { border-top: 1px solid var(--line); }
+.actions-recommendation h3 { font-size: 1.16rem; margin-bottom: .2rem; }
+.actions-observation { display: flex; flex-wrap: wrap; align-items: baseline; gap: .1rem .65rem; color: var(--muted); font-size: .83rem; }
+.actions-observation time { font-variant-numeric: tabular-nums; }
+.actions-recommendation .seo-disclosure { margin-block: .55rem; }
+.actions-recommendation-links { margin-top: .7rem; }
+.actions-recommendation-links form { margin: 0; }
+.actions-support { border-inline-start: 1px solid var(--line); padding-inline-start: clamp(1rem, 2vw, 1.6rem); min-width: 0; }
+.actions-support section { padding-block: 0 .95rem; margin-bottom: .9rem; border-bottom: 1px solid var(--line); }
+.actions-support :is(h3, p) { font-size: .9rem; }
+.actions-support-links { display: flex; flex-wrap: wrap; gap: .44rem; }
+.actions-support .priority-tasks { display: block; margin: .4rem 0 .65rem; }
+.actions-support .priority-tasks li { border-bottom: 1px solid var(--line); padding: .25rem 0 .45rem; }
+.actions-support .priority-tasks a { min-height: 36px; }
+.actions-support .priority-tasks small { display: block; margin: 0; overflow-wrap: anywhere; }
+.actions-support .task-statuses { margin-block: .4rem .7rem; }
+.actions-support .task-statuses a { display: inline-flex; align-items: center; min-height: 40px; }
+@media (max-width: 850px) {
+  .actions-layout { grid-template-columns: minmax(0, 1fr); gap: 1rem; }
+  .actions-support { border-inline-start: 0; border-top: 1px solid var(--line); padding: .85rem 0 0; }
+}

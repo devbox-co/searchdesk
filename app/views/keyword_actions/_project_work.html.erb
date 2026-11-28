@@ -1,0 +1,31 @@
+<% if counts.present? %>
+  <section class="project-actions" aria-labelledby="project-work-heading">
+    <h2 id="project-work-heading"><%= ui_icon(:tasks) %> Project tasks</h2>
+    <p><strong><%= counts.slice(*ProjectTask::ACTIONABLE_STATES).values.sum %> actionable</strong> of <%= link_to pluralize(counts.values.sum, "project task"), project_tasks_path %></p>
+    <% if tasks.any? %>
+      <h3>Priority tasks</h3>
+      <ul class="priority-tasks" role="list">
+        <% tasks.each do |task| %>
+          <li>
+            <%= link_to task.title, project_task_path(task), class: "seo-quiet-link" %>
+            <small><%= ui_icon(:flag, size: 13) %> <%= task.priority.humanize %> priority · <%= task.effective_status.humanize %></small>
+          </li>
+        <% end %>
+      </ul>
+    <% end %>
+    <details class="seo-disclosure">
+      <summary>Find tasks by status</summary>
+      <ul class="task-statuses" aria-label="Project tasks by current status">
+        <% counts.sort.each do |status, count| %>
+          <li><%= link_to "#{status.humanize} · #{count}", project_tasks_path(status: status) %></li>
+        <% end %>
+      </ul>
+    </details>
+    <%= link_to "Jump to keyword recommendations", "#keyword-recommendations", class: "seo-quiet-link" %>
+  </section>
+<% else %>
+  <section aria-labelledby="project-work-heading">
+    <h2 id="project-work-heading"><%= ui_icon(:tasks) %> Project tasks</h2>
+    <%= seo_action("Open project tasks", project_tasks_path, icon: :tasks) %>
+  </section>
+<% end %>

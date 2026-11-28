@@ -16,7 +16,11 @@ class KeywordsController < ApplicationController
     end
     @slots = scope.limit(101).to_a
     @more = @slots.pop if @slots.size > 100
-    @placements = Tracking::PlacementHistory.for_slots(@slots) if @series.source == "dataforseo"
+    if @series.source == "dataforseo"
+      @placements = Tracking::PlacementHistory.for_slots(@slots)
+      @competitor_capture = SeoWorkflows::CompetitorPacks.scope(current_site)
+        .where(daily_slot_id: @slots.map(&:id)).order("daily_slots.day DESC", id: :desc).first
+    end
   rescue Date::Error
     head :bad_request
   end

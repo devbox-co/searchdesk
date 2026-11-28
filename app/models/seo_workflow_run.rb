@@ -15,9 +15,16 @@ class SeoWorkflowRun < ApplicationRecord
   REVIEW_WINDOW = 72.hours
   REVIEW_TRANSITIONS = { "approve" => "approved", "reject" => "rejected" }.freeze
 
-  scope :pending_review, ->(now) { where(status: "awaiting_approval").where("updated_at > ?", now - REVIEW_WINDOW) }
+  scope :for_current_site, ->(site) { where(site: site, site_host: site.host) }
+  scope :workflow_history, ->(site, key) {
+    for_current_site(site).where(template_key: key, run_key: "").order(period_on: :desc, id: :desc)
+  }
   scope :latest_by_template, -> {
-    select("DISTINCT ON (template_key) seo_workflow_runs.*").order(:template_key, period_on: :desc, id: :desc)
+    select(Arel.sql("DISTINCT ON (template_key) seo_workflow_runs.*"))
+      .order(:template_key, period_on: :desc, id: :desc)
+  }
+  scope :awaiting_owner_review, ->(now = Time.current) {
+    where(status: "awaiting_approval").where("updated_at > ?", now - REVIEW_WINDOW).order(:updated_at, :id)
   }
 
   def self.generate!(site:, template:, day:, now: Time.current)

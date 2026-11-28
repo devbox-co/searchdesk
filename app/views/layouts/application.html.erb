@@ -4,7 +4,7 @@
   <title><%= content_for?(:title) ? "#{yield(:title)} · Searchdesk" : "Searchdesk · SEO workspace" %></title>
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <%= csrf_meta_tags %><%= csp_meta_tag %>
-  <%= stylesheet_link_tag "/workspace.css", "/rankings.css", "/integration-guide.css", "/assistant.css?v=20261125-3", "/overview.css?v=20261125", "/maps-visibility.css", "/site-audit.css", "/schedules.css", "/seo-work.css", "/action-guide.css?v=3", "/competing-pages.css?v=3", "data-turbo-track": "reload" %>
+  <%= stylesheet_link_tag "/workspace.css?v=3", "/rankings.css", "/integration-guide.css?v=3", "/assistant.css?v=20261128", "/overview.css?v=20261128-2", "/maps-visibility.css", "/site-audit.css", "/schedules.css?v=3", "/action-guide.css?v=3", "/competing-pages.css?v=3", "/seo-tools.css?v=7", "/actions.css?v=1", "/project-tasks.css?v=1", "/source-evidence.css?v=1", "/site-setup.css?v=2", "data-turbo-track": "reload" %>
   <%= javascript_importmap_tags %>
   <meta name="turbo-cache-control" content="no-cache">
   <%= yield :head %>
@@ -14,16 +14,24 @@
   <a class="skip" href="#main" data-turbo="false">Skip to content</a>
   <% if in_workspace %>
     <% navigation = workspace_navigation %>
+    <% active_section = workspace_navigation_controller %>
+    <% primary, secondary = navigation.partition { |icon, _label, _path, _controllers| %i[overview rankings actions].include?(icon) } %>
+    <% secondary_active = secondary.find { |_icon, _label, _path, controllers| controllers.include?(active_section) } %>
     <aside class="rail" aria-label="Searchdesk navigation">
       <div class="rail-brand"><%= render "shared/brand" %></div>
-      <nav class="primary-nav" aria-label="Workspace">
-        <% navigation.each do |icon, label, path, controllers| %>
-          <%= link_to path, class: "nav-#{icon}", aria: { label: label, current: controllers.include?(controller_name) ? "page" : nil } do %>
-            <%= ui_icon(icon, size: 20) %>
-            <% if %i[tasks workflow].include?(icon) %><span class="nav-wide-label"><%= label %></span><span class="nav-short-label"><%= icon == :tasks ? "Tasks" : "Workflows" %></span>
-            <% else %><span><%= label %></span><% end %>
+      <nav class="primary-nav" aria-label="Workspace" data-workspace-navigation>
+        <div class="workspace-nav-primary">
+          <%= render "shared/workspace_nav_links", entries: primary, active_section: active_section %>
+          <%= tag.button(type: "button", class: ["workspace-more-toggle", ("workspace-more-current" if secondary_active)],
+            aria: { label: "More workspace sections", expanded: "false", controls: "workspace-more-links",
+              describedby: ("workspace-current-section" if secondary_active) }, data: { workspace_more: "" }, hidden: true) do %>
+            <%= ui_icon(:layers, size: 20) %><span>More</span>
           <% end %>
-        <% end %>
+          <% if secondary_active %><span id="workspace-current-section" class="sr-only">Current section <%= secondary_active.second %></span><% end %>
+        </div>
+        <div class="workspace-nav-secondary" id="workspace-more-links">
+          <%= render "shared/workspace_nav_links", entries: secondary, active_section: active_section %>
+        </div>
       </nav>
       <%= link_to "https://#{current_site.host}", target: "_blank", rel: "noopener noreferrer", class: "rail-site" do %>
         <%= ui_icon(:globe, size: 20) %>
@@ -34,7 +42,7 @@
   <header class="top">
     <% if in_workspace %>
       <div class="breadcrumb"><%= ui_icon(:building, size: 17) %><span>Workspace</span><%= ui_icon(:chevron_right, size: 13) %>
-        <b><%= navigation.find { |_, _, _, controllers| controllers.include?(controller_name) }&.second || "Settings" %></b>
+        <b><%= navigation.find { |_, _, _, controllers| controllers.include?(active_section) }&.second || (controller_name == "onboarding" ? "Site setup" : "Settings") %></b>
       </div>
     <% end %>
     <div class="top-brand"><%= render "shared/brand" %></div>

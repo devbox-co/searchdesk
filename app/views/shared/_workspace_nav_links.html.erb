@@ -1,0 +1,5 @@
+<% entries.each do |icon, label, path, controllers| %>
+  <%= link_to path, class: "nav-#{icon}", aria: { label: label, current: ("page" if controllers.include?(active_section)) } do %>
+    <%= ui_icon(icon, size: 20) %><span><%= label %></span>
+  <% end %>
+<% end %>

@@ -5,6 +5,16 @@ Rails.application.routes.draw do
   get "seo-workflows", to: "seo_workflows#overview", as: :seo_workflow_overview
   get "schedules", to: "schedules#show", as: :schedules
   get "rankings", to: "dashboard#index", as: :rankings
+  get "seo-tools", to: "seo_tools#index", as: :seo_tools
+  get "reports", to: "reports#show", as: :reports
+  get "local-presence", to: "local_presence#show", as: :local_presence
+  get "local-presence/reviews", to: "local_presence#reviews", as: :local_reviews
+  get "local-presence/business-profile", to: "local_presence#profile", as: :local_business_profile
+  get "visibility/maps", to: "visibility#maps", as: :visibility_maps
+  get "visibility/ai", to: "visibility#ai", as: :visibility_ai
+  get "visibility/local-services-ads", to: "visibility#local_services_ads", as: :visibility_local_services_ads
+  get "visibility/competitors", to: "visibility#competitors", as: :visibility_competitors
+  get "website/content", to: "website#content", as: :website_content
   get "signup", to: "registrations#new"
   post "signup", to: "registrations#create"
   get "login", to: "sessions#new"

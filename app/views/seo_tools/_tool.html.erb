@@ -1,0 +1,35 @@
+<% path, action = seo_tool_destination(key) %>
+<li class="seo-index-row" data-workflow="<%= key %>">
+  <div class="seo-index-topic">
+    <span class="seo-index-icon"><%= ui_icon(SeoToolsHelper::WORKFLOW_ICONS.fetch(key), size: 20) %></span>
+    <div>
+      <h3><%= label %></h3>
+      <p class="seo-card-description"><%= description %></p>
+    </div>
+  </div>
+  <div class="seo-index-evidence">
+    <% if key == "P1" %>
+      <p class="seo-result-summary"><%= workspace_owner? ? "On demand" : "Workspace owner required" %></p>
+    <% else %>
+      <%= render "seo_tools/run_summary", run: run %>
+      <%= render "seo_workflows/schedule_state", template: SeoWorkflows::Catalogue.fetch(key), state: workflow_task_state %>
+      <% if run && run.status != "missing_evidence" %>
+        <%= link_to "View saved result", seo_workflow_path(run), class: "seo-quiet-link", aria: { label: "View saved result · #{label}" } %>
+      <% end %>
+    <% end %>
+  </div>
+  <div class="seo-index-actions">
+    <%= seo_action(action, path, icon: :chevron_right, aria: { label: "#{action} · #{label}" }) %>
+    <div class="seo-related-links">
+      <% setup_path = setup_seo_workflows_path(anchor: key) %>
+      <% if setup_path != path %>
+        <%= link_to "Setup and inputs", setup_path, class: "seo-quiet-link", aria: { label: "Setup and inputs · #{label}" } %>
+      <% end %>
+      <% if key == "M1" %><%= link_to "Open Google Maps", visibility_maps_path, class: "seo-quiet-link" %><% end %>
+      <% if key == "P2" %><%= link_to "Competitor review monitoring", competitor_reviews_seo_workflows_path, class: "seo-quiet-link" %><% end %>
+      <% if key == "E1" && workspace_owner? %>
+        <%= link_to "Import a post brief", seo_workflows_path(evidence: "post_brief", anchor: "workflow-evidence"), class: "seo-quiet-link" %>
+      <% end %>
+    </div>
+  </div>
+</li>

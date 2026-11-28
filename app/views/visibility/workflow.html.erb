@@ -1,0 +1,53 @@
+<% content_for :title, @label %>
+<div class="seo-tools">
+  <%= render "shared/seo_page_header", title: @label, icon: SeoToolsHelper::WORKFLOW_ICONS.fetch(@key),
+    description: @description %>
+  <%= render "visibility/links", active: @section, device: nil %>
+  <%= seo_jump_links("#{@label} on this page", [
+    [@section == :ai ? "Samples and monitoring" : "Evidence", "#visibility-evidence", :evidence],
+    ["Report history", "#visibility-history", :calendar]
+  ]) %>
+  <section class="card seo-subject-card" id="visibility-report" tabindex="-1" aria-labelledby="visibility-report-heading">
+    <%= render "shared/seo_card_heading", title: "Latest saved report", icon: :file_text, id: "visibility-report-heading" %>
+    <%= render "seo_tools/run_summary", run: @history.first %>
+    <div class="seo-tool-links">
+      <% if @history.first %>
+        <%= seo_action("Open latest report", seo_workflow_path(@history.first), primary: true) %>
+      <% end %>
+      <%= seo_action("Preview current period", evidence_preview_seo_workflows_path(template: @key),
+        icon: :file_text, primary: @history.empty?) %>
+      <%= seo_action("Reporting and collection settings", "#workflow-controls-#{@key}", icon: :settings) %>
+    </div>
+  </section>
+  <section class="card seo-subject-card" id="visibility-evidence" tabindex="-1" aria-labelledby="visibility-evidence-heading">
+    <% if @section == :ai %>
+      <%= render "shared/seo_card_heading", title: "AI samples and monitoring", icon: :sparkles, id: "visibility-evidence-heading" %>
+      <%= render "seo_workflows/ai_sampling", settings: @guide.ai_settings, samples: @guide.ai_samples, context: workflow_section_params(@key) %>
+      <%= render "seo_workflows/ai_monitoring", guide: @guide, context: workflow_section_params(@key) %>
+      <% if workspace_owner? %>
+        <%= render "seo_workflows/m5_brand_aliases", site: current_site, context: workflow_section_params(@key) %>
+        <%= seo_action("Import AI search observations", workflow_import_path("ai_visibility", key: @key), icon: :upload) %>
+      <% end %>
+    <% else %>
+      <% competitors = @section == :competitors %>
+      <%= render "shared/seo_card_heading", title: competitors ? "Reviews and ads evidence" : "Local Services Ads evidence",
+        icon: :evidence, id: "visibility-evidence-heading" %>
+      <% if competitors %>
+        <div class="seo-tool-links">
+          <%= seo_action("Competitor review monitoring", competitor_reviews_seo_workflows_path, icon: :message) %>
+          <%= seo_action("Competitor Search ads evidence", competitor_ads_seo_workflows_path, icon: :target) %>
+        </div>
+      <% end %>
+      <% if @recovery_series.present? %>
+        <% recovery_path = competitors ? recover_competitor_evidence_seo_workflows_path : recover_local_services_evidence_seo_workflows_path %>
+        <%= render "seo_workflows/serp_recovery", series: @recovery_series, action_label: "Recover saved ranking evidence", recovery_path: recovery_path, context: workflow_section_params(@key) %>
+      <% end %>
+      <% if workspace_owner? %>
+        <%= seo_action(competitors ? "Import competitor observations" : "Import ad positions",
+          workflow_import_path(competitors ? "competitors" : "lsa_rankings", key: @key), icon: :upload) %>
+      <% end %>
+    <% end %>
+  </section>
+  <%= render "seo_tools/history", id: "visibility-history", title: "Report history", runs: @history %>
+  <%= render "seo_workflows/subject_controls", key: @key, title: "Reporting and collection" %>
+</div>

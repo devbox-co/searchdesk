@@ -7,6 +7,10 @@ class KeywordActionsController < ApplicationController
     @actions = site_actions.includes(tracking_series: :keyword).where(status: @state).order(observed_on: :desc, id: :desc)
     @keyword = @keywords.find(params[:keyword_id]) if params[:keyword_id].present?
     @actions = @actions.where(tracking_series: { keyword_id: @keyword.id }) if @keyword
+    if workspace_owner?
+      @pending_workflow_reviews = SeoWorkflowRun.for_current_site(current_site).awaiting_owner_review
+      no_store
+    end
     if @keyword.nil? && @state == "open"
       tasks = current_site.project_tasks
       @task_counts = tasks.group(ProjectTask::EFFECTIVE_STATUS).count

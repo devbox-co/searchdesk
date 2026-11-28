@@ -1,7 +1,7 @@
 <section class="overview-brief" aria-labelledby="overview-brief-heading">
-  <div class="brief-banner overview-brief-heading">
-    <%= ai_brief_origin(brief) %>
+  <div class="overview-brief-heading">
     <h2 id="overview-brief-heading">Latest daily SEO brief</h2>
+    <%= ai_brief_origin(brief) %>
     <p class="brief-date"><%= ui_icon(:calendar, size: 15) %> <%= time_tag brief.report_on, brief.report_on.strftime("%-d %B %Y") %></p>
   </div>
   <div class="overview-brief-preview">

@@ -1,9 +1,11 @@
+<% context = local_assigns.fetch(:context, {}) %>
 <details <%= "open" if params[:profile_edit] == "1" %>>
   <summary>Approve an expected profile edit</summary>
   <% if baseline %>
     <p>Record the expected value before making the edit in Google. Searchdesk saves a fingerprint for matching.
       <%= link_to "View verified baseline", source_snapshot_path(baseline) %> · <%= baseline.provider %> · <%= baseline.observed_on %></p>
-    <%= form_with scope: :profile_edit, url: approve_profile_edit_seo_workflows_path, class: "schedule-evidence-form" do |form| %>
+    <%= form_with scope: :profile_edit, url: approve_profile_edit_seo_workflows_path, class: "schedule-evidence-form", data: { turbo: context.empty? } do |form| %>
+      <%= render "seo_workflows/return_fields", context: context %>
       <%= form.hidden_field :baseline_id, value: baseline.id %>
       <div class="field">
         <%= form.label :field, "Profile field" %>

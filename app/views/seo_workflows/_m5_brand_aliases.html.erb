@@ -1,7 +1,9 @@
+<% context = local_assigns.fetch(:context, {}) %>
 <div id="m5-brand-mentions">
   <h3>Brand names to look for</h3>
   <p id="m5-brand-alias-help">Enter the public business name and any aliases, one per line. Leave blank to pause mention scoring. Searchdesk checks future M5 answers as they arrive and saves the result separately from citations.</p>
-  <%= form_with url: update_m5_brand_aliases_seo_workflows_path, method: :patch do |form| %>
+  <%= form_with url: update_m5_brand_aliases_seo_workflows_path, method: :patch, data: { turbo: context.empty? } do |form| %>
+      <%= render "seo_workflows/return_fields", context: context %>
     <%= hidden_field_tag :site_id, site.id %>
     <%= hidden_field_tag :site_host, site.host %>
     <div class="field">

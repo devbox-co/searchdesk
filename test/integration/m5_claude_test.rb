@@ -23,8 +23,8 @@ class M5ClaudeTest < ActionDispatch::IntegrationTest
       enable_claude
       @site.update!(m5_brand_aliases: { "host" => @site.host, "aliases" => ["Fixture Heating"] })
       revision = SAMPLE.web_settings(@site).fetch(:revision)
-      get setup_seo_workflows_path
-      assert_select "#M5 summary", "Review one Claude sample"
+      get visibility_ai_path
+      assert_select "main summary", "Review one Claude sample"
       assert_select "#approve-claude-sample[checked]", false
       assert_no_enqueued_jobs(only: SeoAiVisibilitySampleJob) do
         post sample_ai_visibility_seo_workflows_path, params: { engine: "claude", revision: revision }

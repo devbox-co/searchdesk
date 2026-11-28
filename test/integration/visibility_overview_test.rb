@@ -22,6 +22,8 @@ class VisibilityOverviewTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_select "h1", "Visibility overview"
     assert_select "nav.primary-nav a[aria-current=page][href=?]", dashboard_path
+    assert_select "nav[aria-label='Overview shortcuts'] a[href='#local-visibility']", "Google Maps"
+    assert_select "turbo-frame#overview-filters #local-visibility[tabindex='-1']"
     assert_select ".daily-line", count: 2
     assert_select ".daily-point", count: 2
     assert_select ".overview-values tbody tr", count: 28

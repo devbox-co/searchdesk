@@ -91,7 +91,7 @@ class SeoWork
   end
 
   def approval_item
-    pending = workflow_runs.pending_review(@now).order(:updated_at, :id)
+    pending = workflow_runs.awaiting_owner_review(@now)
     run = pending.first
     return unless run
 

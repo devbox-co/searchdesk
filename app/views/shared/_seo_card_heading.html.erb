@@ -1,0 +1,7 @@
+<div class="seo-card-heading">
+  <span class="seo-icon"><%= ui_icon(icon, size: 18) %></span>
+  <div>
+    <%= content_tag("h#{local_assigns.fetch(:level, 2)}", title, id: local_assigns[:id]) %>
+    <% if local_assigns[:description].present? %><p><%= description %></p><% end %>
+  </div>
+</div>

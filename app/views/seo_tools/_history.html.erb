@@ -1,0 +1,17 @@
+<section class="card seo-subject-card" id="<%= id %>" tabindex="-1" aria-labelledby="<%= id %>-heading">
+  <%= render "shared/seo_card_heading", title: title, icon: :calendar, id: "#{id}-heading" %>
+  <% if runs.any? %>
+    <ul class="seo-run-history">
+      <% runs.each do |run| %>
+        <li>
+          <%= link_to seo_workflow_path(run), class: "seo-quiet-link" do %>
+            <time datetime="<%= run.period_on.iso8601 %>"><%= compact_date(run.period_on) %></time>
+          <% end %>
+          <span class="seo-status"><%= SeoWorkflows::SetupGuide.result_status(current_site, run) %></span>
+        </li>
+      <% end %>
+    </ul>
+  <% else %>
+    <p class="seo-card-description">No saved results for this site yet.</p>
+  <% end %>
+</section>

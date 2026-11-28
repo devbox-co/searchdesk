@@ -28,6 +28,7 @@ class DashboardController < ApplicationController
       @open_action_count = KeywordAction.for_site(current_site).where(status: "open").count
     end
     return redirect_to rankings_path(source: @source, device: @device, campaign: params[:campaign]), alert: "Choose today or an earlier date." if @day > @today
+    @weekly_movement = SeoWorkflowRun.workflow_history(current_site, "M1").where.not(status: "missing_evidence").first
   rescue Date::Error
     redirect_to rankings_path(source: params[:source], device: @device), alert: "Choose a valid observation date."
   end

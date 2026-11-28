@@ -11,7 +11,11 @@
       <p class="rank-intro"><%= @run.live_review_reply? ? "Draft opened" : "Reporting period through" %> <%= schedule_timestamp(@run.period_on) %> <% unless @run.template_key == "R3" %><%= seo_report_status(@run) %><% end %></p>
     </div>
     <div class="schedule-actions">
-      <%= link_to "All SEO tasks", seo_workflows_path, class: "button" %>
+      <% if @run.template_key.start_with?("R") %><%= link_to "Reports", reports_path, class: "button" %><% end %>
+      <% if (section = workflow_subject_destination(@run.template_key)) %>
+        <%= link_to "Back to #{section.last}", section.first, class: "button" %>
+      <% end %>
+      <%= link_to "Task activity", seo_workflows_path, class: "button" %>
       <%= link_to "Workflow setup", setup_seo_workflows_path(anchor: @run.template_key), class: "button" %>
       <% if @run.template_key == "E3" %>
         <%= link_to "Open citation fix checklist", citation_checklist_seo_workflows_path, class: "button" %>

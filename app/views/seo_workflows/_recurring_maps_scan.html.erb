@@ -1,3 +1,4 @@
+<% context = local_assigns.fetch(:context, {}) %>
 <% today = Time.current.in_time_zone(current_site.time_zone).to_date %>
 <details <%= "open" if schedule || params[:maps_schedule] == "1" %>>
   <summary>Recurring Local Falcon scans</summary>
@@ -11,7 +12,7 @@
     <p><%= schedule.credits_reserved(today) %> of <%= schedule.credit_limit %> credits reserved in the last 30 days.</p>
     <% if schedule.outcome_label %><p>Last check · <%= schedule.outcome_label %> <%= schedule.last_checked_on %></p><% end %>
     <% if schedule.enabled? %>
-      <%= button_to "Pause recurring scans", pause_recurring_maps_scan_seo_workflows_path, method: :patch, class: "button" %>
+      <%= button_to "Pause recurring scans", pause_recurring_maps_scan_seo_workflows_path, method: :patch, params: context, form: { data: { turbo: context.empty? } }, class: "button" %>
     <% end %>
   <% end %>
   <% if guide.maps_revision && guide.maps_keywords.any? %>
@@ -19,7 +20,8 @@
       including unconfirmed requests. The scan uses the verified listing as its centre.</p>
     <p>Approval also enables the weekly M1 report for saved results and any configured visibility alerts.</p>
     <%= form_with scope: :recurring_scan, url: recurring_maps_scan_seo_workflows_path, method: :patch,
-      class: "schedule-evidence-form" do |form| %>
+      class: "schedule-evidence-form", data: { turbo: context.empty? } do |form| %>
+      <%= render "seo_workflows/return_fields", context: context %>
       <%= form.hidden_field :connection_revision, value: guide.maps_revision %>
       <div class="field">
         <%= form.label :keyword_id, "Recurring tracked keyword" %>

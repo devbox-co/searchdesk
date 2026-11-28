@@ -18,14 +18,16 @@ class SeoWorkspaceDashboardTest < ActionDispatch::IntegrationTest
     assert_no_enqueued_jobs do
       get dashboard_path
       assert_response :success
+      assert_select "nav.primary-nav a[href=?]", seo_tools_path
+      get seo_tools_path
+      assert_select "a[href=?]", seo_workflow_overview_path, text: "Workflow readiness"
+      get seo_workflow_overview_path
+      assert_response :success
       assert_select ".seo-queue .seo-review", count: 3
       assert_select ".seo-queue a[href=?]", new_keyword_path
       assert_select ".seo-queue a[href=?]", search_console_path
       assert_select ".seo-queue a[href=?]", local_falcon_connection_path
-      assert_select ".seo-tool-grid a[href=?]", seo_workflow_overview_path(anchor: "templates")
-      get seo_workflow_overview_path
-      assert_response :success
-      assert_select "nav.primary-nav a[aria-current=page][href=?]", seo_workflow_overview_path
+      assert_select "nav.primary-nav a[aria-current=page][href=?]", seo_tools_path
       assert_select "[data-workflow-key='search-console'] .seo-status", text: "Not connected"
       assert_select "[data-workflow-key='rankings'] a[href=?]", new_keyword_path
       assert_select "#templates a[href=?]", seo_workflows_path(anchor: "task-templates")
@@ -40,7 +42,6 @@ class SeoWorkspaceDashboardTest < ActionDispatch::IntegrationTest
     assert_select ".seo-workflows a[href=?]", new_keyword_path, count: 0
     assert_select ".seo-workflows a[href=?]", new_project_import_path, count: 0
     assert_select "#templates a[href=?]", assistant_path(anchor: "review-heading")
-    get dashboard_path
     assert_select ".seo-queue", text: /Ask a site manager to add your first search term/
   end
 
@@ -62,7 +63,7 @@ class SeoWorkspaceDashboardTest < ActionDispatch::IntegrationTest
         created_at: Time.utc(2026, 6, 3, 10), finished_at: Time.utc(2026, 6, 3, 10, 5))
 
       sign_in
-      get dashboard_path
+      get seo_workflow_overview_path
       assert_response :success
       assert_select ".seo-queue a[href=?]", project_task_path(priority)
       assert_select ".seo-queue a[href=?]", action_draft_path(action)
@@ -100,6 +101,8 @@ class SeoWorkspaceDashboardTest < ActionDispatch::IntegrationTest
         period_on: Date.new(2026, 5, 31), status: "awaiting_approval")
       sign_in
       get dashboard_path
+      assert_select "#workflow-approvals a[href=?]", seo_workflow_path(run)
+      get seo_workflow_overview_path
       assert_select ".seo-queue a[href=?]", seo_workflow_path(run), text: "Review draft"
       assert_select ".seo-queue time", text: "7 Jun 2026, 09:00 BST"
       assert_select ".seo-queue a[href=?]", seo_workflow_path(missing), text: "See what’s needed"
@@ -111,13 +114,13 @@ class SeoWorkspaceDashboardTest < ActionDispatch::IntegrationTest
       assert_select "#task-R2 time", text: "1 Jul 2026, 08:00 BST"
 
       @membership.update!(role: "viewer")
-      get dashboard_path
+      get seo_workflow_overview_path
       assert_select ".seo-queue a[href=?]", seo_workflow_path(run), text: "View draft"
       get seo_workflows_path
       assert_select "#task-templates form", count: 0
       assert_select "#workflow-evidence", count: 0
       run.update_column(:updated_at, 3.days.ago)
-      get dashboard_path
+      get seo_workflow_overview_path
       assert_select ".seo-queue a[href=?]", seo_workflow_path(run), count: 0
     end
   end

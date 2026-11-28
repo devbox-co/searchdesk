@@ -8,6 +8,12 @@
     <%= link_to rank_icon_text(:plus, "Import observation"), new_keyword_rank_import_path(@keyword, device: @device), class: "button solid" %>
   <% end %></header>
 
+  <% if @competitor_capture %>
+    <div class="seo-tool-links seo-context-links">
+      <%= link_to "View local competitors for this search", competitor_capture_seo_workflows_path(capture_id: @competitor_capture.id) %>
+    </div>
+  <% end %>
+
   <div class="rank-page-assignment" id="preferred-page"><div><span class="rank-assignment-label"><%= rank_icon_text(:flag, "Preferred page", size: 15) %></span>
       <% if @keyword.preferred_url.present? %><%= rank_page_link(@keyword.preferred_url) %><% else %><span>Unassigned</span><% end %></div>
     <% if can_manage_site? %><details class="rank-edit"><summary>Change preferred page</summary>

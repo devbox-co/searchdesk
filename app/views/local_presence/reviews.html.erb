@@ -1,0 +1,52 @@
+<% content_for :title, "Reviews" %>
+<div class="seo-tools">
+  <%= render "shared/seo_page_header", title: "Reviews", icon: :message,
+    description: "Track weekly ratings and review themes, then respond to unanswered Google reviews." %>
+  <%= render "links", active: :reviews %>
+  <%= seo_jump_links("Reviews on this page", [["Reply to reviews", "#review-replies", :message], ["Review history", "#review-history", :calendar]]) %>
+
+  <section class="card seo-subject-card" id="review-trends" tabindex="-1" aria-labelledby="review-trends-heading">
+    <%= render "shared/seo_card_heading", title: "Review trends", icon: :rankings, id: "review-trends-heading" %>
+    <%= render "seo_tools/run_summary", run: @history.first %>
+    <div class="seo-tool-links">
+      <% if @history.first %>
+        <%= seo_action("View latest review report", seo_workflow_path(@history.first), primary: true) %>
+      <% end %>
+      <%= seo_action("Preview saved weekly reviews", evidence_preview_seo_workflows_path(template: "M2"),
+        icon: :file_text, primary: @history.empty?) %>
+      <%= seo_action("Report and schedule settings", "#workflow-controls-M2", icon: :settings) %>
+    </div>
+    <% if workspace_owner? %>
+      <details class="seo-disclosure">
+        <summary>Import review evidence</summary>
+        <div class="seo-tool-links seo-disclosure-body">
+          <%= seo_action("Import Google review activity", workflow_import_path("review_activity", key: "M2"), icon: :upload) %>
+          <%= seo_action("Import Google review export", workflow_import_path("reviews", key: "M2"), icon: :upload) %>
+          <%= seo_action("Import Trustpilot reviews", workflow_import_path(SeoWorkflows::TrustpilotReviews::KIND, key: "M2"), icon: :upload) %>
+        </div>
+      </details>
+    <% end %>
+  </section>
+  <section class="card seo-subject-card" id="review-replies" tabindex="-1" aria-labelledby="review-replies-heading">
+    <%= render "shared/seo_card_heading", title: "Reply to reviews", icon: :message, id: "review-replies-heading" %>
+    <% if workspace_owner? %>
+      <% if @pending_replies.any? %>
+        <ul class="seo-run-history">
+          <% @pending_replies.each do |draft| %>
+            <li><%= seo_action("Review reply draft", seo_workflow_path(draft), primary: true) %><time datetime="<%= draft.period_on.iso8601 %>"><%= compact_date(draft.period_on) %></time></li>
+          <% end %>
+        </ul>
+      <% end %>
+      <%= render "seo_workflows/review_picker", connected: @google_connected %>
+      <div class="seo-tool-links seo-context-links">
+        <%= seo_action("Import unanswered review ratings", workflow_import_path("review_queue", key: "E2"), icon: :upload) %>
+        <%= seo_action("Imported draft settings", "#workflow-controls-E2", icon: :settings) %>
+      </div>
+    <% else %>
+      <p>A workspace owner can choose and approve replies for the connected Google profile.</p>
+    <% end %>
+  </section>
+  <%= render "seo_tools/history", id: "review-history", title: "Review history", runs: @history %>
+  <%= render "seo_workflows/subject_controls", key: "M2", title: "Review report and schedule" %>
+  <%= render "seo_workflows/subject_controls", key: "E2", title: "Imported reply draft controls" %>
+</div>

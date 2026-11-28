@@ -1,0 +1,30 @@
+<% content_for :title, "Content and schema" %>
+<div class="seo-tools">
+  <%= render "shared/seo_page_header", title: "Content and schema", icon: :code,
+    description: "Review local page findings, compare a competitor page or prepare copy and structured data for review." %>
+  <%= render "links", active: :content %>
+  <%= seo_jump_links("Content and schema on this page", [["Compare pages", "#page-comparison", :layers], ["Review history", "#content-history", :calendar]]) %>
+  <section class="card seo-subject-card" id="content-drafts" tabindex="-1" aria-labelledby="content-drafts-heading">
+    <%= render "shared/seo_card_heading", title: "Local page findings and drafts", icon: :file_text, id: "content-drafts-heading" %>
+    <%= render "seo_tools/run_summary", run: @drafts.first %>
+    <div class="seo-tool-links">
+      <% if @drafts.first %>
+        <%= seo_action("Open latest content review", seo_workflow_path(@drafts.first), primary: true) %>
+      <% end %>
+      <%= seo_action("Preview current findings", evidence_preview_seo_workflows_path(template: "E4"),
+        icon: :audit, primary: @drafts.empty?) %>
+      <% if workspace_owner? %>
+        <%= seo_action("Import a landing page brief", workflow_import_path("landing_page_brief", key: "E4"), icon: :upload) %>
+      <% end %>
+      <%= seo_action("Content review settings", "#workflow-controls-E4", icon: :settings) %>
+    </div>
+  </section>
+  <section class="card seo-subject-card" id="page-comparison" tabindex="-1" aria-labelledby="compare-competitor-pages">
+    <%= render "shared/seo_card_heading", title: "Page comparison", icon: :layers, id: "compare-competitor-pages",
+      description: "Compare a page on your site with a competitor’s page for the same service." %>
+    <%= render "seo_workflows/page_comparison", samples: @comparisons, context: workflow_section_params("E4") %>
+    <% if @comparisons.empty? %><p class="seo-card-description">No saved page comparisons yet.</p><% end %>
+  </section>
+  <%= render "seo_tools/history", id: "content-history", title: "Content review history", runs: @drafts %>
+  <%= render "seo_workflows/subject_controls", key: "E4", title: "Content review controls" %>
+</div>

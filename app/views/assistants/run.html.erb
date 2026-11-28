@@ -1,8 +1,8 @@
 <% published_brief = @run.kind == "brief" && %w[complete fallback].include?(@run.status) %>
 <% content_for :title, @run.kind == "brief" ? ai_run_title(@run) : (@run.kind == "test" ? "Connection test" : "Assistant answer") %>
-<%= link_to "Back to assistant", assistant_path, class: "back" %>
+<%= link_to rank_icon_text(:arrow_left, "Back to assistant"), assistant_path, class: "seo-quiet-link assistant-return" %>
 <% if published_brief %>
-  <header class="brief-banner brief-report-header">
+  <header class="brief-report-header">
     <%= ai_brief_origin(@run) %>
     <h1>Daily SEO brief</h1>
     <p class="brief-date"><%= current_site.name %> · <%= time_tag @run.report_on, @run.report_on.strftime("%-d %B %Y") %></p>
@@ -83,8 +83,8 @@
   <% if @can_ask && %w[complete fallback].include?(@run.status) && @run.kind != "test" %>
     <section class="panel ai-card">
       <h2><%= ui_icon(:sparkles) %> Explore this report</h2>
-      <%= render "playbook_questions", playbooks: @playbooks, parent: @run %>
       <%= render "composer", parent: @run %>
+      <%= render "playbook_questions", playbooks: @playbooks, parent: @run %>
     </section>
   <% end %>
   <details class="ai-details"><summary>Run details</summary>

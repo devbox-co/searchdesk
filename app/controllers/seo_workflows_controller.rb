@@ -23,20 +23,18 @@ class SeoWorkflowsController < ApplicationController
     @now = Time.current.in_time_zone(current_site.time_zone)
     @templates = SeoWorkflows::Catalogue::TEMPLATES.values
     @evidence_kind = params[:evidence].presence_in(SeoWorkflows::EvidenceImport::KINDS.keys)
-    schedules = current_site.seo_workflow_schedules.to_a
-    @schedules_by_template = schedules.index_by(&:template_key)
-    @scheduled = @schedules_by_template.keys.to_set
+    @import_for = workflow_import_context(@evidence_kind)
     results = visible_runs
     @notifications = SeoWorkflowNotification.where(seo_workflow_run_id: results.select(:id))
       .order(created_at: :desc, id: :desc).limit(15).includes(:seo_workflow_run)
     @runs = results.order(created_at: :desc, id: :desc).limit(30)
-    @latest_by_template = results.latest_by_template.index_by(&:template_key)
-    @runs_needing_review = results.pending_review(@now).order(:updated_at, :id).limit(30)
+    @schedules_by_template = current_site.seo_workflow_schedules.index_by(&:template_key)
+    @latest_by_template = results.latest_by_template.index_by(&:template_key) if @schedules_by_template.any?
+    @runs_needing_review = results.awaiting_owner_review(@now).limit(30)
   end
 
   def setup
     @templates = SeoWorkflows::Catalogue::TEMPLATES
-    @guide = SeoWorkflows::SetupGuide.new(current_site, owner: workspace_owner?)
   end
 
   def citation_checklist
@@ -71,7 +69,7 @@ class SeoWorkflowsController < ApplicationController
     redirect_to profile_edit_seo_workflows_path(approval_id: @approval.id),
       notice: "Expected profile edit approved.", status: :see_other
   rescue BusinessProfileEditApproval::Unavailable => error
-    redirect_to setup_seo_workflows_path(profile_edit: "1", anchor: "M3"), alert: error.message, status: :see_other
+    redirect_to workflow_feedback_path("M3", setup_seo_workflows_path(profile_edit: "1", anchor: "M3"), anchor: "profile-changes"), alert: error.message, status: :see_other
   end
 
   def profile_edit
@@ -85,7 +83,7 @@ class SeoWorkflowsController < ApplicationController
     return head :not_found unless series
 
     SeoCompetitorEvidenceJob.perform_later(current_site.id, series.id, current_user.id)
-    redirect_to setup_seo_workflows_path(anchor: "P2"), notice: "Evidence recovery queued. Check the current-period preview after the worker finishes.", status: :see_other
+    redirect_to workflow_feedback_path("P2", setup_seo_workflows_path(anchor: "P2")), notice: "Evidence recovery queued. Check the current-period preview after the worker finishes.", status: :see_other
   end
 
   def recover_local_services_evidence
@@ -94,7 +92,7 @@ class SeoWorkflowsController < ApplicationController
     return head :not_found unless series
 
     SeoLocalServicesEvidenceJob.perform_later(current_site.id, series.id, current_user.id)
-    redirect_to setup_seo_workflows_path(anchor: "M4"),
+    redirect_to workflow_feedback_path("M4", setup_seo_workflows_path(anchor: "M4")),
       notice: "Local Services Ads evidence recovery queued.", status: :see_other
   end
 
@@ -115,9 +113,9 @@ class SeoWorkflowsController < ApplicationController
 
       current_site.update!(m5_brand_aliases: { "host" => current_site.host, "aliases" => aliases })
     end
-    redirect_to setup_seo_workflows_path(anchor: "m5-brand-mentions"), notice: "Brand aliases saved.", status: :see_other
+    redirect_to workflow_feedback_path("M5", setup_seo_workflows_path(anchor: "m5-brand-mentions"), anchor: "m5-brand-mentions"), notice: "Brand aliases saved.", status: :see_other
   rescue SeoWorkflows::BrandMentions::InvalidAliases => error
-    redirect_to setup_seo_workflows_path(anchor: "m5-brand-mentions"), alert: error.message, status: :see_other
+    redirect_to workflow_feedback_path("M5", setup_seo_workflows_path(anchor: "m5-brand-mentions"), anchor: "m5-brand-mentions"), alert: error.message, status: :see_other
   end
 
   def sample_ai_visibility
@@ -127,9 +125,9 @@ class SeoWorkflowsController < ApplicationController
 
     SeoWorkflows::AiVisibilitySample.request(site: current_site, owner_id: current_user.id,
       engine: params[:engine], revision: params[:revision])
-    redirect_to setup_seo_workflows_path(anchor: "M5"), notice: "AI sample queued. Its result will appear under M5.", status: :see_other
+    redirect_to workflow_feedback_path("M5", setup_seo_workflows_path(anchor: "M5"), anchor: "ai-samples"), notice: "AI sample queued. Check Recent AI samples for the result.", status: :see_other
   rescue SeoWorkflows::AiVisibilitySample::Unavailable => error
-    redirect_to setup_seo_workflows_path(anchor: "M5"), alert: error.message, status: :see_other
+    redirect_to workflow_feedback_path("M5", setup_seo_workflows_path(anchor: "M5"), anchor: "ai-samples"), alert: error.message, status: :see_other
   end
 
   def approve_ai_visibility_schedule
@@ -138,22 +136,22 @@ class SeoWorkflowsController < ApplicationController
     end
 
     AiVisibilitySchedule.approve!(site: current_site, owner_id: current_user.id, revision: params[:revision])
-    redirect_to setup_seo_workflows_path(anchor: "M5"), notice: "Monthly citation monitoring enabled.", status: :see_other
+    redirect_to workflow_feedback_path("M5", setup_seo_workflows_path(anchor: "M5"), anchor: "ai-samples"), notice: "Monthly citation monitoring enabled.", status: :see_other
   rescue SeoWorkflows::AiVisibilitySample::Unavailable => error
-    redirect_to setup_seo_workflows_path(anchor: "M5"), alert: error.message, status: :see_other
+    redirect_to workflow_feedback_path("M5", setup_seo_workflows_path(anchor: "M5"), anchor: "ai-samples"), alert: error.message, status: :see_other
   end
 
   def pause_ai_visibility_schedule
     current_site.with_lock { current_site.ai_visibility_schedule&.update!(enabled: false, paused_reason: "paused") }
-    redirect_to setup_seo_workflows_path(anchor: "M5"), notice: "Monthly citation monitoring paused.", status: :see_other
+    redirect_to workflow_feedback_path("M5", setup_seo_workflows_path(anchor: "M5"), anchor: "ai-samples"), notice: "Monthly citation monitoring paused.", status: :see_other
   end
 
   def maps_visibility_alerts
     thresholds = params.expect(site: %i[m1_solv_drop_threshold m1_rank_drop_threshold])
     if current_site.update(thresholds)
-      redirect_to setup_seo_workflows_path(anchor: "M1"), notice: "Maps visibility thresholds saved.", status: :see_other
+      redirect_to workflow_feedback_path("M1", setup_seo_workflows_path(anchor: "M1"), anchor: "maps-visibility-alerts"), notice: "Maps visibility thresholds saved.", status: :see_other
     else
-      redirect_to setup_seo_workflows_path(anchor: "M1"),
+      redirect_to workflow_feedback_path("M1", setup_seo_workflows_path(anchor: "M1"), anchor: "maps-visibility-alerts"),
         alert: "Enter a threshold between 0.01 and 100 or leave it blank.", status: :see_other
     end
   end
@@ -167,40 +165,41 @@ class SeoWorkflowsController < ApplicationController
     LocalFalconScanSchedule.approve!(site: current_site, owner_id: current_user.id,
       connection_revision: options[:connection_revision], keyword_id: options[:keyword_id], size: options[:size],
       radius: options[:radius], frequency: options[:frequency], first_on: options[:first_on], credit_limit: options[:credit_limit])
-    redirect_to setup_seo_workflows_path(maps_schedule: "1", anchor: "M1"), notice: "Recurring Local Falcon scans enabled.", status: :see_other
+    redirect_to workflow_feedback_path("M1", setup_seo_workflows_path(maps_schedule: "1", anchor: "M1"), anchor: "maps-scan-settings", maps_schedule: "1"), notice: "Recurring Local Falcon scans enabled.", status: :see_other
   rescue LocalFalcon::ScanCollection::Unavailable => error
-    redirect_to setup_seo_workflows_path(maps_schedule: "1", anchor: "M1"), alert: error.message, status: :see_other
+    redirect_to workflow_feedback_path("M1", setup_seo_workflows_path(maps_schedule: "1", anchor: "M1"), anchor: "maps-scan-settings", maps_schedule: "1"), alert: error.message, status: :see_other
   end
 
   def pause_recurring_maps_scan
     LocalFalconScanSchedule.pause!(current_site)
-    redirect_to setup_seo_workflows_path(maps_schedule: "1", anchor: "M1"), notice: "Recurring Local Falcon scans paused.", status: :see_other
+    redirect_to workflow_feedback_path("M1", setup_seo_workflows_path(maps_schedule: "1", anchor: "M1"), anchor: "maps-scan-settings", maps_schedule: "1"), notice: "Recurring Local Falcon scans paused.", status: :see_other
   end
 
   def request_maps_scan
     unless params[:approved] == "1"
-      return redirect_to setup_seo_workflows_path(anchor: "M1"), alert: "Confirm the use of Local Falcon credits first.", status: :see_other
+      return redirect_to workflow_feedback_path("M1", setup_seo_workflows_path(anchor: "M1"), anchor: "maps-scan-settings"), alert: "Confirm the use of Local Falcon credits first.", status: :see_other
     end
     receipt = LocalFalcon::ScanCollection.request(site: current_site, owner_id: current_user.id,
       keyword_id: params[:keyword_id], size: params[:size], radius: params[:radius], revision: params[:revision])
     redirect_to source_snapshot_path(receipt), status: :see_other
   rescue LocalFalcon::ScanCollection::Unavailable => error
-    redirect_to setup_seo_workflows_path(anchor: "M1"), alert: error.message, status: :see_other
+    redirect_to workflow_feedback_path("M1", setup_seo_workflows_path(anchor: "M1"), anchor: "maps-scan-settings"), alert: error.message, status: :see_other
   end
 
   def import_maps_grid
     snapshot = LocalFalcon::ScanCollection.import!(site: current_site, key: params[:report_key].to_s.strip)
     redirect_to source_snapshot_path(snapshot), notice: "The verified Google Maps grid is saved.", status: :see_other
   rescue LocalFalcon::ScanCollection::Unavailable, LocalFalcon::Client::Error => error
-    redirect_to setup_seo_workflows_path(anchor: "M1"), alert: error.message, status: :see_other
+    redirect_to workflow_feedback_path("M1", setup_seo_workflows_path(anchor: "M1"), anchor: "maps-scan-settings"), alert: error.message, status: :see_other
   end
 
   def compare_landing_pages
+    destination = workflow_feedback_path("E4", setup_seo_workflows_path(anchor: "E4"), anchor: "page-comparison")
     SeoWorkflows::PageComparison.request(site: current_site, owner_id: current_user.id,
       own_url: params[:own_page_url], competitor_url: params[:competitor_page_url])
-    redirect_to setup_seo_workflows_path(anchor: "E4"), notice: "Page comparison saved. See the result under E4.", status: :see_other
+    redirect_to destination, notice: "Page comparison saved.", status: :see_other
   rescue SeoWorkflows::PageComparison::Unavailable => error
-    redirect_to setup_seo_workflows_path(anchor: "E4"), alert: error.message, status: :see_other
+    redirect_to destination, alert: error.message, status: :see_other
   end
 
   def open_rollup_location
@@ -303,10 +302,22 @@ class SeoWorkflowsController < ApplicationController
   def run
     day = Time.current.in_time_zone(current_site.time_zone).to_date
     period = @template.period_on(day) || day
+    mode = params.fetch(:mode, "saved")
+    return head :unprocessable_entity unless %w[saved provider].include?(mode)
+
     existing = current_site.seo_workflow_runs.find_by(template_key: @template.key, site_host: current_site.host, period_on: period, run_key: "")
-    if LocalSeoData::Collection.enabled?(current_site, @template.key) && (existing.nil? || existing.status == "missing_evidence")
-      SeoWorkflowCollectionJob.perform_later(current_site.id, @template.key, period.iso8601, current_user.id)
-      return redirect_to seo_workflows_path, notice: "Provider collection queued. Check Recent results after it finishes.", status: :see_other
+    if mode == "provider"
+      destination = workflow_feedback_path(@template.key, seo_workflows_path)
+      approval = collection_approval(@template.key)
+      if !approval || params[:period] != period.iso8601
+        return redirect_to destination, alert: "Review the current provider, scope and period before approving collection.", status: :see_other
+      end
+      if existing && existing.status != "missing_evidence"
+        return redirect_to seo_workflow_path(existing), notice: "A report already exists for this period.", status: :see_other
+      end
+
+      SeoWorkflowCollectionJob.perform_later(current_site.id, @template.key, period.iso8601, current_user.id, approval.revision)
+      return redirect_to destination, notice: "Provider collection queued. Check the result after the worker finishes.", status: :see_other
     end
 
     if existing && @template.key == "R3"
@@ -337,22 +348,27 @@ class SeoWorkflowsController < ApplicationController
   def schedule
     return head :unprocessable_entity if @template.cadence == :on_demand
 
+    destination = workflow_feedback_path(@template.key, seo_workflows_path)
     case params[:enabled]
     when "1"
+      if LocalSeoData::Collection.scheduled?(current_site, @template.key) && !collection_approval(@template.key)
+        return redirect_to destination, alert: "Review the current provider and approve recurring charges first.", status: :see_other
+      end
       current_site.seo_workflow_schedules.create_or_find_by!(template_key: @template.key)
     when "0"
       current_site.seo_workflow_schedules.where(template_key: @template.key).destroy_all
     else
       return head :unprocessable_entity
     end
-    redirect_to seo_workflows_path, notice: "SEO task schedule saved.", status: :see_other
+    redirect_to destination, notice: "SEO task schedule saved.", status: :see_other
   end
 
   def rollup
     return head :unprocessable_entity unless %w[0 1].include?(params[:enabled])
 
     current_site.update!(seo_workflow_rollup_enabled: params[:enabled] == "1")
-    redirect_to seo_workflows_path, notice: "Location rollup preference saved.", status: :see_other
+    redirect_to workflow_feedback_path("R3", seo_workflows_path, anchor: "workflow-location-rollup"),
+      notice: "Location rollup preference saved.", status: :see_other
   end
 
   def slack
@@ -480,7 +496,10 @@ class SeoWorkflowsController < ApplicationController
       observed_on: params[:observed_on], upload: params[:export], confirmed_profile: params[:confirmed_profile] == "1")
     redirect_to source_snapshot_path(snapshot), notice: "Derived evidence saved.", status: :see_other
   rescue SeoWorkflows::EvidenceImport::InvalidExport => error
-    path = if params[:kind] == SeoWorkflows::TrustpilotReviews::KIND
+    key = workflow_import_context(params[:kind])
+    path = if key
+      helpers.workflow_import_path(params[:kind], key: key)
+    elsif params[:kind] == SeoWorkflows::TrustpilotReviews::KIND
       seo_workflows_path(evidence: SeoWorkflows::TrustpilotReviews::KIND, anchor: "workflow-evidence")
     else
       seo_workflows_path
@@ -572,6 +591,22 @@ class SeoWorkflowsController < ApplicationController
 
   private
 
+  def workflow_import_context(kind)
+    key = params[:import_for]
+    key if SeoWorkflows::SetupGuide::ENTRIES[key]&.imports&.include?(kind)
+  end
+
+  def collection_approval(key)
+    approval = LocalSeoData::Collection.approval_details(current_site, key)
+    approval if approval && params[:approved] == "1" && params[:revision] == approval.revision
+  end
+
+  def workflow_feedback_path(key, legacy, anchor: nil, maps_schedule: nil)
+    return legacy unless params[:return_to] == "section" || (key == "E4" && params[:origin] == "website")
+
+    helpers.workflow_section_return(key, anchor: anchor, filters: params, maps_schedule: maps_schedule)
+  end
+
   def load_competitor_capture
     @capture = SeoWorkflows::CompetitorPacks.scope(current_site).find(params[:capture_id])
     @series = @capture.tracking_series
@@ -589,7 +624,7 @@ class SeoWorkflowsController < ApplicationController
   end
 
   def visible_runs
-    scope = current_site.seo_workflow_runs.where(site_host: current_site.host)
+    scope = SeoWorkflowRun.for_current_site(current_site)
     workspace_owner? ? scope : scope.where(run_key: "")
   end
 
