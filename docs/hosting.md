@@ -53,3 +53,9 @@ An Oracle Cloud Always Free Ampere A1 VM can run Caddy, Rails, Solid Queue and P
 - When connecting Google integrations, register `https://YOUR_HOST/search_console/callback` and `https://YOUR_HOST/analytics/callback` on the Google OAuth client. For a fresh installation, start with paid provider credentials and submissions disabled.
 - For a VM update, pull the reviewed commit, rerun the build and start command, then repeat the health and worker checks. Keep the database volume and `.env` across updates.
 - Keep encrypted off-host backups of PostgreSQL and the deployment secret and verify a restore before relying on the installation for customer data.
+
+### Google Analytics reviewer access
+
+For a temporary review on the live service, create a separate workspace with a dedicated owner login and one manual site whose hostname matches an authorized GA4 test web stream. Only provision the login once the runtime restriction is enabled. Keep this owner out of all other workspaces. Set `GOOGLE_ANALYTICS_REVIEW_WORKSPACE_ID`, `GOOGLE_ANALYTICS_REVIEW_CLIENT_ID` and `GOOGLE_ANALYTICS_REVIEW_CLIENT_SECRET` in the shared web and worker runtime. Keep the default Google credentials in place for existing grants. Use the OAuth project's registered Analytics callback on the production host.
+
+Verify the login reaches Analytics through Integrations. Check that the consent screen uses the review client, an approved test property can be linked and the worker imports a report. Share only the temporary Searchdesk login through the verification case and have the reviewer authorize Google with their own account. Grant Viewer access to a dedicated GA4 test property if needed. After review, revoke the test grant and disable the reviewer login and its sessions before removing the review workspace settings.

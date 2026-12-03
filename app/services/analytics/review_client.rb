@@ -1,0 +1,6 @@
+module Analytics
+  class ReviewClient < Client
+    CLIENT_ID_ENV = "GOOGLE_ANALYTICS_REVIEW_CLIENT_ID"
+    CLIENT_SECRET_ENV = "GOOGLE_ANALYTICS_REVIEW_CLIENT_SECRET"
+  end
+end

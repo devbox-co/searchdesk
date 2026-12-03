@@ -4,14 +4,14 @@ class AnalyticsController < ApplicationController
 
   def show
     @connection = current_site.analytics_connection
-    @configured = Analytics::Client.configured?
+    @configured = oauth_client.configured?
   end
 
   def authorize
-    return redirect_to(analytics_path, alert: "Google sign-in has not been configured.") unless Analytics::Client.configured?
+    return redirect_to(analytics_path, alert: "Google sign-in has not been configured.") unless oauth_client.configured?
     state = SecureRandom.urlsafe_base64(32)
     verifier = SecureRandom.urlsafe_base64(64)
-    url = Analytics::Client.authorization_url(state: state, verifier: verifier)
+    url = oauth_client.authorization_url(state: state, verifier: verifier)
     digest = Digest::SHA256.hexdigest(state)
     current_site.with_lock do
       AnalyticsGrant.where(site: current_site, user: current_user).delete_all
@@ -37,7 +37,9 @@ class AnalyticsController < ApplicationController
     return redirect_to(analytics_path, alert: "The Analytics authorisation has expired. Start again.") unless grant
     return redirect_to(analytics_path, alert: "Google Analytics access was not granted.") if params[:error].present? || params[:code].blank?
 
-    tokens = Analytics::Client.new.exchange(code: params[:code], verifier: grant.verifier)
+    return redirect_to(analytics_path, alert: "Google sign-in has not been configured.") unless oauth_client.configured?
+
+    tokens = oauth_client.new.exchange(code: params[:code], verifier: grant.verifier)
     unless Analytics::Client.readonly_scope?(tokens["scope"]) && tokens["refresh_token"].present?
       return redirect_to(analytics_path, alert: "A separate offline grant limited to read-only Google Analytics access is required.")
     end
@@ -55,12 +57,12 @@ class AnalyticsController < ApplicationController
   end
 
   def update
-    return redirect_to(analytics_path, alert: "Google sign-in has not been configured.") unless Analytics::Client.configured?
+    return redirect_to(analytics_path, alert: "Google sign-in has not been configured.") unless oauth_client.configured?
     connection = current_site.analytics_connection
     return redirect_to(analytics_path, alert: "Connect Google Analytics first.") unless connection
     id = Analytics::Client.property_id(params[:property])
     return redirect_to(analytics_path, alert: "Enter the numeric GA4 property ID shown in Admin → Property details.") unless id
-    client = Analytics::Client.new
+    client = oauth_client.new
     grant_key = connection.grant_key
     host = current_site.host
     token = connection.token_for!(client, expected_grant: grant_key)
@@ -82,7 +84,7 @@ class AnalyticsController < ApplicationController
 
   def sync
     connection = current_site.analytics_connection
-    if Analytics::Client.configured? && connection&.property_id && %w[connected delayed].include?(connection.status)
+    if oauth_client.configured? && connection&.property_id && %w[connected delayed].include?(connection.status)
       AnalyticsSyncJob.perform_later(connection.id)
       redirect_to analytics_path, notice: "Analytics report queued."
     else
@@ -100,6 +102,10 @@ class AnalyticsController < ApplicationController
   end
 
   private
+
+  def oauth_client
+    Analytics::Client.for_site(current_site)
+  end
 
   def owner_still_authorized?
     current_site.workspace.memberships.exists?(user: current_user, role: "owner")
