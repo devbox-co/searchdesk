@@ -1,0 +1,28 @@
+<% content_for :title, "SEO workspace for small businesses" %>
+
+<section class="public-hero" aria-labelledby="home-title">
+  <div>
+    <h1 id="home-title">See how customers find your business</h1>
+    <p>Searchdesk is an SEO workspace for small businesses. Track rankings, connect your Google reports and see what to check next.</p>
+    <div class="public-actions">
+      <%= link_to "Create an account", signup_path, class: "button solid" %>
+      <%= link_to "Browse integrations", public_catalogue_path %>
+    </div>
+  </div>
+
+  <section class="public-google" aria-labelledby="google-title">
+    <h2 id="google-title">Connect your Google reports</h2>
+    <dl>
+      <div>
+        <dt>Google Search Console</dt>
+        <dd>See the searches and pages that bring people to your site.</dd>
+      </div>
+      <div>
+        <dt>Google Analytics</dt>
+        <dd>Compare sessions, engaged sessions and key events from Google organic search.</dd>
+      </div>
+    </dl>
+    <p>Authorise read-only access with Google, then choose a property your Google account can access. You can disconnect in Searchdesk at any time.</p>
+    <%= link_to "How Searchdesk uses Google data", privacy_policy_path(anchor: "google-data") %>
+  </section>
+</section>

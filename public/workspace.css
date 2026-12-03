@@ -257,3 +257,10 @@ pre { font-size: .82rem; white-space: pre-wrap; overflow-wrap: anywhere; backgro
 @media (forced-colors: active) {
   .primary-nav a[aria-current="page"], .workspace-more-current, .rank-source-tabs a[aria-current="page"], .rank-device-tabs a[aria-current="page"] { outline: 2px solid Highlight; outline-offset: -3px; }
 }
+
+.account-public-links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 4px 14px;
+}
