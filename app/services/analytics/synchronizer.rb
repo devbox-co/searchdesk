@@ -1,6 +1,6 @@
 module Analytics
   class Synchronizer
-    def self.call(connection, client: Client.new, scheduled: false)
+    def self.call(connection, client: Client.for_site(connection.site).new, scheduled: false)
       key = SecureRandom.uuid
       claimed = connection.with_lock do
         next false unless connection.property_id.present? && %w[connected delayed].include?(connection.status)

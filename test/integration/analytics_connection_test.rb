@@ -6,7 +6,7 @@ class AnalyticsConnectionTest < ActionDispatch::IntegrationTest
   include ActiveJob::TestHelper
 
   setup do
-    @keys = %w[GOOGLE_CLIENT_ID GOOGLE_CLIENT_SECRET APP_HOST APP_PROTOCOL].to_h { |k| [k, ENV[k]] }
+    @keys = %w[GOOGLE_CLIENT_ID GOOGLE_CLIENT_SECRET APP_HOST APP_PROTOCOL GOOGLE_ANALYTICS_REVIEW_WORKSPACE_ID GOOGLE_ANALYTICS_REVIEW_CLIENT_ID GOOGLE_ANALYTICS_REVIEW_CLIENT_SECRET].to_h { |k| [k, ENV[k]] }
     ENV.update("GOOGLE_CLIENT_ID" => "fake-client", "GOOGLE_CLIENT_SECRET" => "fake-secret", "APP_HOST" => "localhost:3038", "APP_PROTOCOL" => "http")
     @user = User.create!(email: "analytics-test@example.org", password: "Test password with 28 chars!")
     @workspace = Workspace.create!(name: "Analytics team")
@@ -79,6 +79,37 @@ class AnalyticsConnectionTest < ActionDispatch::IntegrationTest
       assert_nil other.reload.analytics_connection
       assert_nil @site.reload.analytics_connection
     end
+  end
+
+  test "the designated review workspace uses its own client and is limited to Analytics review" do
+    ENV.update("GOOGLE_ANALYTICS_REVIEW_WORKSPACE_ID" => @workspace.id.to_s,
+      "GOOGLE_ANALYTICS_REVIEW_CLIENT_ID" => "review-client", "GOOGLE_ANALYTICS_REVIEW_CLIENT_SECRET" => "review-secret")
+
+    other = Workspace.create!(name: "Outside review")
+    site = other.sites.create!(name: "Another site", host: "outside.test", location: "Somewhere",
+      language: "en", time_zone: "UTC", tracking_mode: "manual")
+    assert_equal Analytics::Client, Analytics::Client.for_site(site)
+    assert_equal Analytics::ReviewClient, Analytics::Client.for_site(@site)
+    assert_equal Analytics::Client::SCOPE, Analytics::ReviewClient::SCOPE
+
+    get integrations_path
+    assert_response :success
+    get new_keyword_path
+    assert_response :forbidden
+    post select_site_path(site)
+    assert_response :forbidden
+
+    post authorize_analytics_path
+    assert_response :redirect
+    query = Rack::Utils.parse_query(URI(response.location).query)
+    assert_equal "review-client", query["client_id"]
+    assert_equal Analytics::Client::SCOPE, query["scope"]
+    assert_not_includes response.location, "review-secret"
+
+    ENV.delete("GOOGLE_ANALYTICS_REVIEW_CLIENT_SECRET")
+    post authorize_analytics_path
+    assert_redirected_to analytics_path
+    assert_match(/not been configured/, flash[:alert])
   end
 
   test "viewers can see site-scoped reports and cannot grant, select, refresh, or disconnect" do

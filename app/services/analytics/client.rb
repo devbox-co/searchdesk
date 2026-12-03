@@ -6,6 +6,14 @@ module Analytics
     DATA = "https://analyticsdata.googleapis.com/v1beta"
     METRICS = %w[sessions engagedSessions keyEvents].freeze
 
+    def self.review_workspace?(workspace_id)
+      workspace_id.present? && workspace_id.to_s == ENV["GOOGLE_ANALYTICS_REVIEW_WORKSPACE_ID"]
+    end
+
+    def self.for_site(site)
+      review_workspace?(site.workspace_id) ? ReviewClient : self
+    end
+
     def self.readonly_scope?(scope)
       scope.is_a?(String) && scope.split == [SCOPE]
     end

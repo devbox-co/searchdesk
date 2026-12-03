@@ -18,7 +18,7 @@ module Schedules
         search_import, competing_pages_row(search, search_import),
         import_row("analytics", "Google Analytics 4", analytics, analytics_path,
           scope_ready: analytics&.property_id.present? && analytics&.verified_host == @site.host,
-          operator_ready: Analytics::Client.configured?, attempt: analytics&.sync_started_at),
+          operator_ready: Analytics::Client.for_site(@site).configured?, attempt: analytics&.sync_started_at),
         import_row("local-falcon", "Local Falcon report import", falcon, local_falcon_connection_path,
           scope_ready: true, operator_ready: true, attempt: falcon&.last_attempt_at, interval: 23.hours),
         *campaign_rows(falcon)
