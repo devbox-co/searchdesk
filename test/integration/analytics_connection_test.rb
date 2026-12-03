@@ -92,6 +92,10 @@ class AnalyticsConnectionTest < ActionDispatch::IntegrationTest
     assert_equal Analytics::ReviewClient, Analytics::Client.for_site(@site)
     assert_equal Analytics::Client::SCOPE, Analytics::ReviewClient::SCOPE
 
+    post login_path, params: { session: { email: @user.email, password: "Test password with 28 chars!" } }
+    assert_redirected_to dashboard_path
+    follow_redirect!
+    assert_response :success
     get integrations_path
     assert_response :success
     get new_keyword_path
