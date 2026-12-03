@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+  <title><%= yield :title %> · Searchdesk</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <%= csp_meta_tag %>
+  <%= stylesheet_link_tag "/workspace.css?v=4", "/public-pages.css" %>
+</head>
+<body class="public-layout">
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="public-header">
+    <div class="public-width public-navigation">
+      <%= render "shared/brand", path: root_path %>
+      <nav aria-label="Account">
+        <%= link_to "Sign in", login_path %>
+        <%= link_to "Create an account", signup_path, class: "button solid" %>
+      </nav>
+    </div>
+  </header>
+  <main id="main" tabindex="-1" class="public-width public-main">
+    <%= yield %>
+  </main>
+  <footer class="public-footer">
+    <div class="public-width public-navigation">
+      <span>Searchdesk by Devbox Technologies</span>
+      <nav aria-label="About Searchdesk">
+        <%= link_to "Privacy policy", privacy_policy_path, aria: { current: ("page" if current_page?(privacy_policy_path)) } %>
+        <%= mail_to "contact@devboxtech.co.uk", "Contact" %>
+      </nav>
+    </div>
+  </footer>
+</body>
+</html>

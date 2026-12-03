@@ -1,5 +1,9 @@
 class OverviewsController < ApplicationController
+  skip_before_action :require_authentication, :require_site, if: :public_homepage?
+
   def show
+    return render("public_pages/home", layout: "public_pages") if public_homepage?
+
     # Older dashboard bookmarks can include filters for the rankings table.
     ranking_filters = params.permit(:source, :device, :day, :campaign)
     return redirect_to rankings_path(ranking_filters.to_h) if ranking_filters.present?
@@ -20,5 +24,11 @@ class OverviewsController < ApplicationController
       @pending_workflow_reviews = SeoWorkflowRun.for_current_site(current_site).awaiting_owner_review.limit(3).to_a
     end
     no_store
+  end
+
+  private
+
+  def public_homepage?
+    request.path == root_path && current_user.nil?
   end
 end

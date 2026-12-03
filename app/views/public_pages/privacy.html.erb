@@ -1,0 +1,36 @@
+<% content_for :title, "Privacy policy" %>
+
+<article class="public-policy" aria-labelledby="policy-title">
+  <header>
+    <h1 id="policy-title">Searchdesk privacy policy</h1>
+    <p>Searchdesk is operated by Devbox Technologies. This policy explains what Searchdesk collects and how we use it to provide your SEO workspace.</p>
+  </header>
+
+  <section aria-labelledby="account-data">
+    <h2 id="account-data">Account and workspace data</h2>
+    <p>We use your email address, password hash and session records to manage sign-in, account verification and recovery. We store the sites, keywords, settings, imports and reports you add or request. Members with workspace access can see shared site data according to their role. Searchdesk uses a session cookie to keep you signed in.</p>
+  </section>
+
+  <section aria-labelledby="google-data">
+    <h2 id="google-data">Google data we access</h2>
+    <p>When you connect Google Search Console or Google Analytics, Searchdesk requests read-only access. We use the property details your account can access to help you select a property for your site. We read reporting data from the selected property and save reports in your workspace.</p>
+    <ul>
+      <li><strong>Search Console:</strong> website search queries and pages, clicks, impressions, click-through rate, average position and submitted sitemap status.</li>
+      <li><strong>Analytics:</strong> property and web stream details, plus totals for sessions, engaged sessions and key events from Google organic traffic to the selected site.</li>
+    </ul>
+    <p>These reports support dashboards, site audits, comparisons and evidence for actions. We encrypt Google access and refresh tokens in storage and use them to refresh reports in the background.</p>
+  </section>
+
+  <section aria-labelledby="data-sharing">
+    <h2 id="data-sharing">When data is shared</h2>
+    <p>Service providers process data to host Searchdesk and deliver account emails. When you enable Google evidence sharing in Assistant settings and request an AI answer or enable a scheduled brief, Searchdesk can send selected report facts to OpenAI to generate that answer or brief. You can turn Google evidence sharing off in Assistant settings.</p>
+    <p>We use Google data to provide the Searchdesk features described here. We do not sell Google data, use it to serve ads or send it to train general-purpose AI models.</p>
+    <p>Searchdesk’s use and transfer of information received from Google APIs adheres to the <%= link_to "Google API Services User Data Policy", "https://developers.google.com/terms/api-services-user-data-policy" %>, including its Limited Use requirements.</p>
+  </section>
+
+  <section aria-labelledby="data-choices">
+    <h2 id="data-choices">Disconnect, retain or delete data</h2>
+    <p>Use Integrations to disconnect a Google property and stop its scheduled imports. Disconnecting Search Console removes its saved tokens and connection reports. Disconnecting Google Analytics removes its saved tokens. Previously imported Analytics reports can remain in Evidence. Previously saved workflow reports and Assistant outputs can remain in the workspace.</p>
+    <p>You can also revoke Searchdesk’s access in your <%= link_to "Google Account connections", "https://myaccount.google.com/connections" %>. To request a copy, correction or deletion of account, workspace or saved report data, or to ask about retention, email <%= mail_to "contact@devboxtech.co.uk" %>. Include the email address you use for Searchdesk so we can verify your request.</p>
+  </section>
+</article>
