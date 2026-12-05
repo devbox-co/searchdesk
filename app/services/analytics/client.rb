@@ -11,7 +11,9 @@ module Analytics
     end
 
     def self.for_site(site)
-      review_workspace?(site.workspace_id) ? ReviewClient : self
+      return ReviewClient if review_workspace?(site.workspace_id)
+
+      GoogleReadOnly::DevelopmentAccess.enabled_for?(site) ? DevelopmentClient : self
     end
 
     def self.readonly_scope?(scope)

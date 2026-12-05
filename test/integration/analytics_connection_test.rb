@@ -6,7 +6,7 @@ class AnalyticsConnectionTest < ActionDispatch::IntegrationTest
   include ActiveJob::TestHelper
 
   setup do
-    @keys = %w[GOOGLE_CLIENT_ID GOOGLE_CLIENT_SECRET APP_HOST APP_PROTOCOL GOOGLE_ANALYTICS_REVIEW_WORKSPACE_ID GOOGLE_ANALYTICS_REVIEW_CLIENT_ID GOOGLE_ANALYTICS_REVIEW_CLIENT_SECRET].to_h { |k| [k, ENV[k]] }
+    @keys = %w[GOOGLE_CLIENT_ID GOOGLE_CLIENT_SECRET APP_HOST APP_PROTOCOL GOOGLE_ANALYTICS_REVIEW_WORKSPACE_ID GOOGLE_ANALYTICS_REVIEW_CLIENT_ID GOOGLE_ANALYTICS_REVIEW_CLIENT_SECRET GOOGLE_OAUTH_TEST_ENABLED GOOGLE_OAUTH_TEST_CLIENT_ID GOOGLE_OAUTH_TEST_CLIENT_SECRET GOOGLE_OAUTH_LEGACY_WORKSPACE_IDS].to_h { |k| [k, ENV[k]] }
     ENV.update("GOOGLE_CLIENT_ID" => "fake-client", "GOOGLE_CLIENT_SECRET" => "fake-secret", "APP_HOST" => "localhost:3038", "APP_PROTOCOL" => "http")
     @user = User.create!(email: "analytics-test@example.org", password: "Test password with 28 chars!")
     @workspace = Workspace.create!(name: "Analytics team")
@@ -114,6 +114,37 @@ class AnalyticsConnectionTest < ActionDispatch::IntegrationTest
     post authorize_analytics_path
     assert_redirected_to analytics_path
     assert_match(/not been configured/, flash[:alert])
+  end
+
+  test "development workspaces use the testing client for both scopes and preserve existing grants" do
+    legacy_workspace = Workspace.create!(name: "Existing workspace")
+    legacy_site = legacy_workspace.sites.create!(name: "Existing site", host: "legacy.test",
+      location: "Town", language: "en", time_zone: "UTC", tracking_mode: "manual")
+    review_workspace = Workspace.create!(name: "Verification workspace")
+    review_site = review_workspace.sites.create!(name: "Verification site", host: "review.test",
+      location: "Town", language: "en", time_zone: "UTC", tracking_mode: "manual")
+    ENV.update("GOOGLE_OAUTH_TEST_ENABLED" => "true", "GOOGLE_OAUTH_TEST_CLIENT_ID" => "testing-client",
+      "GOOGLE_OAUTH_TEST_CLIENT_SECRET" => "testing-secret", "GOOGLE_OAUTH_LEGACY_WORKSPACE_IDS" => legacy_workspace.id.to_s,
+      "GOOGLE_ANALYTICS_REVIEW_WORKSPACE_ID" => review_workspace.id.to_s)
+
+    assert_equal Analytics::Client, Analytics::Client.for_site(legacy_site)
+    assert_equal SearchConsole::Client, SearchConsole::Client.for_site(legacy_site)
+    assert_equal Analytics::ReviewClient, Analytics::Client.for_site(review_site)
+    assert_equal SearchConsole::Client, SearchConsole::Client.for_site(review_site)
+
+    { authorize_analytics_path => Analytics::Client::SCOPE, authorize_search_console_path => SearchConsole::Client::SCOPE }.each do |path, scope|
+      post path
+      assert_response :see_other
+      query = Rack::Utils.parse_query(URI(response.location).query)
+      assert_equal "testing-client", query["client_id"]
+      assert_equal scope, query["scope"]
+    end
+
+    ENV.delete("GOOGLE_OAUTH_TEST_CLIENT_SECRET")
+    post authorize_analytics_path
+    assert_redirected_to analytics_path
+    post authorize_search_console_path
+    assert_redirected_to search_console_path
   end
 
   test "viewers can see site-scoped reports and cannot grant, select, refresh, or disconnect" do

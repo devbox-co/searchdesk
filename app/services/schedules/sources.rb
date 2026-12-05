@@ -13,7 +13,7 @@ module Schedules
       falcon = @site.local_falcon_connection
       search_import = import_row("search-console", "Google Search Console", search, search_console_path,
         scope_ready: SearchConsole::Client.matches?(search&.property, @site.host),
-        operator_ready: SearchConsole::Client.configured?, attempt: search&.sync_started_at)
+        operator_ready: SearchConsole::Client.for_site(@site).configured?, attempt: search&.sync_started_at)
       [
         search_import, competing_pages_row(search, search_import),
         import_row("analytics", "Google Analytics 4", analytics, analytics_path,

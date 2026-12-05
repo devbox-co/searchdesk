@@ -7,6 +7,8 @@ Use the selected site's **Integrations** and **Schedules** pages for its current
 Integrations opens on the searchable service directory. Use **Needs attention** to find connection problems, the service name for access and evidence details, or the settings button to go straight to the connection screen. The coverage guide and related Local presence links remain on the same page. Schedules groups data collection, analysis and provider-managed work. Each row shows its recorded run, next eligibility and where to manage it. Owners can expand installation-wide **Background checks** separately from site-level results.
 
 
+Use the [development Google OAuth setup](hosting.md#invite-only-testing-for-google-connections) to test live Google connections with named accounts while public verification is pending. Test both connector redirects and keep saved grants on their issuing client.
+
 ## Local SEO workflows
 
 Open **All SEO tools** at /seo-tools to find the 15 workflows by subject or search. Use the linked subject page for report generation, scheduling, drafting and provider collection. Saved-evidence runs and provider collection have separate controls. Provider collection displays its approved scope and asks the owner to confirm charges. Successful submissions open the exact saved result or receipt. Settings return to their subject page.

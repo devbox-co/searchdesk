@@ -3,14 +3,14 @@ class SearchConsoleController < ApplicationController
 
   def show
     @connection = current_site.search_console_connection
-    @configured = SearchConsole::Client.configured?
+    @configured = oauth_client.configured?
   end
 
   def authorize
-    return redirect_to(search_console_path, alert: "Google OAuth has not been configured.") unless SearchConsole::Client.configured?
+    return redirect_to(search_console_path, alert: "Google OAuth has not been configured.") unless oauth_client.configured?
     state = SecureRandom.urlsafe_base64(32)
     verifier = SecureRandom.urlsafe_base64(64)
-    target = SearchConsole::Client.authorization_url(state: state, verifier: verifier)
+    target = oauth_client.authorization_url(state: state, verifier: verifier)
     current_site.with_lock do
       SearchConsoleGrant.where(site: current_site, user: current_user).delete_all
       SearchConsoleGrant.create!(site: current_site, user: current_user, state_digest: Digest::SHA256.hexdigest(state),
@@ -40,7 +40,9 @@ class SearchConsoleController < ApplicationController
       grant.destroy!
       return redirect_to(search_console_path, alert: "Google access was not granted.")
     end
-    client = SearchConsole::Client.new
+    return redirect_to(search_console_path, alert: "Google OAuth has not been configured.") unless oauth_client.configured?
+
+    client = oauth_client.new
     tokens = client.exchange(code: params[:code], verifier: grant.verifier)
     unless tokens.fetch("scope", "").split == [SearchConsole::Client::SCOPE] && tokens["refresh_token"].present?
       return redirect_to(search_console_path, alert: "A separate read-only, offline Google grant is required. Reconnect to continue.")
@@ -95,7 +97,7 @@ class SearchConsoleController < ApplicationController
 
   def sync
     connection = current_site.search_console_connection
-    if connection&.property.present? && connection.refresh_token.present? && connection.status != "reconnect" && SearchConsole::Client.configured?
+    if connection&.property.present? && connection.refresh_token.present? && connection.status != "reconnect" && oauth_client.configured?
       SearchConsoleSyncJob.perform_later(connection.id)
       redirect_to search_console_path, notice: "Refresh queued. Reload this screen to see the result."
     else
@@ -112,5 +114,11 @@ class SearchConsoleController < ApplicationController
     end
     session.delete(:search_console_flow)
     redirect_to search_console_path, notice: "Search Console was disconnected. Saved tokens and reports for this connection were removed."
+  end
+
+  private
+
+  def oauth_client
+    SearchConsole::Client.for_site(current_site)
   end
 end
