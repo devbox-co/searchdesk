@@ -4,6 +4,12 @@ module SearchConsole
     GOOGLE = "https://www.googleapis.com/webmasters/v3"
     CALLBACK_ROUTE = :callback_search_console_url
 
+    def self.for_site(site)
+      return self if Analytics::Client.review_workspace?(site.workspace_id)
+
+      GoogleReadOnly::DevelopmentAccess.enabled_for?(site) ? DevelopmentClient : self
+    end
+
     def properties(token:, host:)
       entries = json_request("#{GOOGLE}/sites", token: token).fetch("siteEntry", [])
       raise Error, "Google returned an invalid property list" unless entries.is_a?(Array) && entries.all? { |entry| entry.is_a?(Hash) }

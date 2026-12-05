@@ -6,7 +6,7 @@ module SearchConsole
     LEASE = 20.minutes
     class Cancelled < StandardError; end
 
-    def self.call(connection, client: Client.new)
+    def self.call(connection, client: Client.for_site(connection.site).new)
       new(connection, client).call
     end
 

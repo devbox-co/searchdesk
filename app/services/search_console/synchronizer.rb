@@ -1,6 +1,6 @@
 module SearchConsole
   class Synchronizer
-    def self.call(connection, client: Client.new, scheduled: false)
+    def self.call(connection, client: Client.for_site(connection.site).new, scheduled: false)
       key = SecureRandom.uuid
       started = connection.with_lock do
         next false if scheduled && !SearchConsoleConnection.due_for_sync.exists?(connection.id)

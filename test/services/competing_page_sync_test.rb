@@ -116,7 +116,7 @@ class CompetingPageSyncTest < ActiveSupport::TestCase
   end
 
   test "the daily importer queues a separate weekly reader only after a successful scoped import" do
-    configured = Class.new { def self.configured? = true }
+    configured = Class.new(SearchConsole::Client) { def self.configured? = true }
     importer = Class.new { def self.call(connection, scheduled:) = scheduled && connection.status == "connected" }
     stub_const(SearchConsole, :Client, configured) do
       stub_const(SearchConsole, :Synchronizer, importer) do
